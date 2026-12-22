@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
+import { connectDatabase } from "./database.js";
 import { auth } from "express-oauth2-jwt-bearer";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
@@ -23,7 +24,7 @@ if (
   throw Error(
     "Configure Auth0 or explicitly set LOCAL_ONLY=true for loopback mode",
   );
-await mongoose.connect(
+await connectDatabase(
   env.MONGO_URI || "mongodb://127.0.0.1:27017/text_to_learn",
 );
 const schema = new mongoose.Schema(

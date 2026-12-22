@@ -3,7 +3,7 @@ const env = process.env;
 async function gemini(prompt, audio = false, schema) {
   const model = audio
     ? env.TTS_MODEL || "gemini-2.5-flash-preview-tts"
-    : env.GEMINI_MODEL || "gemini-3.8-flash";
+    : env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const generationConfig = audio
     ? {
         responseModalities: ["AUDIO"],
