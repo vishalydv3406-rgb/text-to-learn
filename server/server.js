@@ -200,13 +200,23 @@ app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
     } catch (err) {
       console.warn("Guide generation failed", err.providerStatus, err.name);
       const limited = err.providerStatus === 429;
-      return res
-        .status(limited ? 429 : 502)
-        .json({
-          error: limited
-            ? "AI usage limit reached. Try again later."
-            : "The visual guide could not be prepared. Please try again.",
-        });
+      return res.status(limited ? 429 : 502).json({
+        error: limited
+          ? "AI usage limit reached. Try again later."
+          : err.providerStatus
+            ? "AI service returned HTTP " +
+              err.providerStatus +
+              ". Please retry."
+            : err.name === "ZodError"
+              ? "Incomplete guide at " +
+                err.issues[0].path.join(".") +
+                ". Please retry."
+              : err.name === "SyntaxError"
+                ? "The guide response was cut short. Please retry."
+                : err.name === "TimeoutError"
+                  ? "The illustration timed out. Please retry."
+                  : "The visual guide could not be prepared. Please try again.",
+      });
     }
   }
   if (action !== "generate") return res.sendStatus(404);
