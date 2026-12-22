@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
 import { randomUUID } from "node:crypto";
-import { flat, validOrder } from "../shared/lab.js";
+import { flat, validOrder, proposal } from "../shared/lab.js";
 import { roadmap } from "../shared/adaptive.js";
 import { restricted } from "../shared/tutor.js";
 import { gemini, speech } from "./services.js";
@@ -257,7 +257,9 @@ export function installLab(app, Course, User) {
     }
     const schema =
       mode === "optimize"
-        ? sections.extend({ order: z.array(z.number().int()) })
+        ? sections.extend({
+            order: z.array(z.number().int()),
+          })
         : mode === "podcast"
           ? audio
           : sections;
@@ -270,6 +272,11 @@ export function installLab(app, Course, User) {
           ". Use three short chapters, each under 100 words. For dialogue alternate Host and Guest. Return the spoken transcript in each body."
         : prompts[mode];
     const data = { context, question, extra, history, level, records, code };
+    if (mode === "optimize") {
+      data.lessonIds = items.map((_, i) => i);
+      data.requirement =
+        "order must be a permutation of lessonIds with no duplicates. Every id appears once.";
+    }
     if (mode === "project") data.milestones = c.lab?.milestones || [];
     try {
       const result = await structured(
@@ -279,8 +286,8 @@ export function installLab(app, Course, User) {
           JSON.stringify(data),
         schema,
       );
-      if (mode === "optimize" && !validOrder(result.order, items.length))
-        delete result.order;
+      if (mode === "optimize")
+        Object.assign(result, proposal(result.order, roadmap(c)));
       res.json({ ...result, records });
     } catch (e) {
       if (records.length)

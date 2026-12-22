@@ -278,7 +278,9 @@ function Vault({ courses, c, run, note, save }) {
       <button aria-pressed={only} onClick={() => filter(!only)}>
         {only ? "Show all content" : "Notes only"}
       </button>
-      <p>{rows.length} results</p>
+      <p>
+        {rows.length} {rows.length === 1 ? "result" : "results"}
+      </p>
       {rows.map((x, i) => (
         <details key={x.id || x.href || i}>
           <summary>
@@ -690,7 +692,26 @@ function Generator({
       {result.order && (
         <>
           <h3>Proposed sequence</h3>
-          <Sequence order={result.order} c={c} />
+          {result.fallback && (
+            <p>
+              The generated sequence was incomplete. This draft uses your
+              learning path instead.
+            </p>
+          )}
+          <p>
+            Adjust the draft before applying. Deadlines and review needs still
+            take priority.
+          </p>
+          <Sequence
+            order={result.order}
+            c={c}
+            move={(position, delta) => {
+              const order = [...result.order],
+                to = position + delta;
+              [order[position], order[to]] = [order[to], order[position]];
+              set({ ...result, order });
+            }}
+          />
           <button
             onClick={() =>
               run(() => save({ kind: "order", order: result.order }))
@@ -729,13 +750,33 @@ function Generator({
     </>
   );
 }
-function Sequence({ order, c }) {
+function Sequence({ order, c, move }) {
   const items = flat(c);
   return (
     <ol>
-      {order.map((i) => (
+      {order.map((i, pos) => (
         <li key={i}>
-          <Link to={lessonUrl(c.id, i)}>{items[i].title}</Link>
+          <div className="lab-sort">
+            <Link to={lessonUrl(c.id, i)}>{items[i].title}</Link>
+            {move && (
+              <>
+                <button
+                  aria-label={"Move up " + items[i].title}
+                  disabled={!pos}
+                  onClick={() => move(pos, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  aria-label={"Move down " + items[i].title}
+                  disabled={pos === order.length - 1}
+                  onClick={() => move(pos, 1)}
+                >
+                  ↓
+                </button>
+              </>
+            )}
+          </div>
         </li>
       ))}
     </ol>

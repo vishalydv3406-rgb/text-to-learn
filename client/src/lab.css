@@ -262,3 +262,23 @@
     display: none;
   }
 }
+.lab-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.lab-sort a {
+  flex: 1;
+}
+.lab-sort button {
+  justify-content: center;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: #e3f2ed;
+}
+.lab-sort button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

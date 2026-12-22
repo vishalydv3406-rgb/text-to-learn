@@ -153,3 +153,13 @@ test("Public file reader uses the contents endpoint if raw delivery fails", asyn
     "https://api.github.com/repos/org/repo/contents/src/main.js",
   ]);
 });
+test("Optimizer accepts complete numberings and uses adaptive ranks for incomplete proposals", async () => {
+  const { proposal } = await import("../shared/lab.js");
+  const rows = [{ index: 2 }, { index: 1 }, { index: 0 }];
+  assert.deepEqual(proposal([2, 1, 3], rows), { order: [1, 0, 2] });
+  assert.deepEqual(proposal([0, 2, 1], rows), { order: [0, 2, 1] });
+  assert.deepEqual(proposal([2, 2, 1], rows), {
+    order: [2, 1, 0],
+    fallback: true,
+  });
+});

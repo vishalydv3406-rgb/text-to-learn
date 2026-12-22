@@ -260,3 +260,11 @@ export function schedule(courses, minutes, now = new Date()) {
   backlog.push(...work.filter((x) => x.available <= +now));
   return { slots, backlog };
 }
+// Accept a one-based permutation only when it covers every lesson.
+export function proposal(order, rows) {
+  const n = rows.length;
+  if (validOrder(order, n)) return { order };
+  const oneBased = Array.isArray(order) ? order.map((i) => i - 1) : [];
+  if (validOrder(oneBased, n)) return { order: oneBased };
+  return { order: rows.map((r) => r.index), fallback: true };
+}
