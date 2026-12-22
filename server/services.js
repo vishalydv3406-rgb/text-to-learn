@@ -336,12 +336,27 @@ export async function makeCheck(course, index) {
       ? "Test prerequisites for the first lesson of each module without requiring course-specific details."
       : "Test transfer with a new application. Prioritize the mistakes or prior weak topic if present. Use the reading. Never repeat an existing question.") +
     JSON.stringify({ course: course.title, level: course.level, rows });
-  const { questions } = schema.parse(await gemini(prompt, false, schema));
-  if (
-    questions.some(
-      (q) => new Set(q.options.map((x) => x.toLowerCase())).size !== 4,
-    )
-  )
-    throw Error("Duplicate choices");
-  return questions;
+  const started = Date.now();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { questions } = schema.parse(await gemini(prompt, false, schema));
+      if (
+        questions.some(
+          (q) => new Set(q.options.map((x) => x.toLowerCase())).size !== 4,
+        )
+      )
+        throw Error("Duplicate choices");
+      return questions;
+    } catch (e) {
+      const retryable =
+        [500, 502, 503, 504].includes(e.providerStatus) ||
+        e instanceof SyntaxError ||
+        e instanceof z.ZodError ||
+        ["Duplicate choices", "Empty generation", "fetch failed"].includes(
+          e.message,
+        );
+      if (!retryable || attempt || Date.now() - started > 25000) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
 }
