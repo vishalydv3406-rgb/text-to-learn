@@ -1,0 +1,54 @@
+# Text to Learn
+
+Build a syllabus from a prompt, open a lesson, practice with four quiz questions, and save the lesson as a PDF.
+
+[Open the public demo](https://vishalydv3406-rgb.github.io/text-to-learn/) · [Five-minute walkthrough](https://github.com/vishalydv3406-rgb/text-to-learn/releases/download/v1.0.0/Text-to-Learn.mp4)
+
+## Try it
+
+Enter **Digital photography for beginners**, select three modules, and generate the course. Open Aperture, answer a question, mark the lesson complete and return to the overview. Bookmark the course and reload Saved to check persistence. The three starter courses have illustrative progress and can be removed.
+
+| Edition | Generation | Storage |
+| --- | --- | --- |
+| GitHub Pages | Templates in the browser | Local storage in this browser profile |
+| Local Express | Templates by default, Gemini with a server key | MongoDB, one local workspace by default |
+| Authenticated Express | Same generation choices | MongoDB keyed by the validated Auth0 subject |
+
+The catalog covers Python, React Hooks, UI/UX design and photography. Matching prompts use the associated curriculum, with level-specific practice instructions. Other prompts without a key get a nine-lesson guided research plan with topic-based searches. Its quizzes cover study methods. Use Gemini for subject-specific explanations beyond the catalog. Review generated material before relying on it.
+
+## Run the full app
+
+Use Node 24, npm and a running MongoDB instance. The default database is `mongodb://127.0.0.1:27017/text_to_learn`. Run from the repository root.
+
+```sh
+npm ci
+npm test
+npm run build
+npm start
+```
+
+Open [127.0.0.1 on port 5000](http://127.0.0.1:5000). For development, keep Express running and start `npm run dev` in a second terminal. Vite proxies API requests to port 5000. For a static build set VITE_DEMO=true at build time. Unset it for Express.
+
+Copy .env.example to .env to override defaults. Restart the server after edits and rebuild when changing VITE variables. Only VITE variables are public. Never put API keys or database credentials in them.
+
+- GEMINI_API_KEY enables new AI outlines and generates lessons when opened. GEMINI_MODEL and TTS_MODEL override the defaults in server/services.js. The provider receives prompts and lesson context. Hinglish audio is requested only when the learner clicks Listen on an AI lesson. Model availability, quotas and charges depend on the provider.
+- YOUTUBE_API_KEY enables server-side video searches. Without a result the reader still offers search links. Opening external resources shares the query with the destination.
+- For local experiments with credentials, keep LOCAL_ONLY=true. The unauthenticated workspace is shared by anyone who can access the process. Do not expose it through a tunnel or reverse proxy.
+- For personal accounts configure an Auth0 single-page app and an RS256 API. Use the frontend origin for callback, logout and web origins. Set AUTH0_ISSUER to the HTTPS tenant URL with trailing slash, AUTH0_AUDIENCE to the API identifier, VITE_AUTH0_DOMAIN to the bare domain, VITE_AUTH0_CLIENT_ID to the SPA client ID and VITE_AUTH0_AUDIENCE to the same identifier. Use the same origin consistently during development.
+
+## Architecture
+
+- **client/src/main.jsx** handles navigation, authentication, generation, search, bookmarks and progress. The static build uses hash routes. Express serves deep links including /course/:id and /courses/:id/module/:m/lesson/:l with zero-based positions.
+- **client/src/Lesson.jsx** displays objectives, text, code when relevant, exercises, video, Hinglish speech and quizzes. html2canvas and jsPDF load on demand. Exported PDFs contain rasterized text and a quiz answer key.
+- **shared/catalog.js and shared/course.js** provide the keyless curricula and generator used by both builds.
+- **server/server.js** checks input, scopes queries by owner and stores modules and lessons inside each course. GET /api/courses lists courses and initializes examples. POST accepts topic, level and size (0 for automatic or 3). PATCH and DELETE /api/courses/:id update saved state and completion or remove a course.
+- **server/services.js** validates model responses using Zod, fetches video IDs and converts speech PCM into WAV. POST /api/courses/:id/:m/:l/generate stores each generated lesson. Replace generate with audio to request narration.
+
+## Deployment and verification
+
+GitHub Actions runs curriculum tests and builds both editions. Only main publishes the static edition to Pages. The Pages site needs no secrets.
+
+For a separate cloud backend, use render.yaml from the repository root with a reachable MongoDB database and the Auth0 settings above. Set CLIENT_ORIGIN to the exact frontend origin without a trailing slash. Leave LOCAL_ONLY unset. Add provider keys in the hosting dashboard. For Vercel import this same root, use vercel.json, set VITE_API_URL to the Render origin without a trailing slash and provide the three public Auth0 variables. Leave VITE_DEMO unset. Update Auth0 origins to match. Verify /api/health and test login before sharing the deployment.
+
+Run `node check.mjs` with Edge installed and the unauthenticated test server running. It creates a temporary photography course, checks mobile navigation, completion after reload and a PDF download, then deletes that course. An optional URL argument tests the static demo. Test on a disposable database when experimenting with changes. The default CI suite does not contact paid services.
+
