@@ -7,7 +7,10 @@
     "test": "node --test",
     "start": "node server/server.js",
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "check:env": "node scripts/check-env.js",
+    "evals": "node --test test/tutor.test.js",
+    "setup": "node scripts/setup.js"
   },
   "keywords": [],
   "author": "",

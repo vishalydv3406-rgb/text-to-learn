@@ -1,5 +1,15 @@
 # Text to Learn
 
+[Connect Gemini, Atlas, Auth0, Render and Vercel](SETUP.md) · Run `npm run setup` for local credential entry and `npm run check:env` for a format check.
+
+## Interactive study tools
+
+Use the moon button to switch the landscape, select a numbered stop to preview a lesson, and open Flashcards to retry missed cards during a session. Ask tutor searches only the selected course's available material. The Pages edition returns excerpts directly.
+
+With Gemini configured, the server ranks passages by term rarity, title matches and lesson context. It sends up to four passages and one question to Gemini, then checks returned quotes against the corresponding passages. A missing match leads to abstention. Invalid citations or a provider error fall back to excerpts. Each question stands alone. Answers can still be wrong. Exact quote checks don't prove a conclusion follows from the evidence.
+
+The API scopes queries by authenticated owner, limits tutor requests per owner and screens common prompt injection and credential patterns. Pattern matching is incomplete. Avoid sending sensitive data. Run `npm run evals` for deterministic retrieval, abstention and guardrail tests with simulated generation. These checks do not measure live model quality.
+
 Build a syllabus from a prompt, open a lesson, practice with four quiz questions, and save the lesson as a PDF.
 
 [Open the public demo](https://vishalydv3406-rgb.github.io/text-to-learn/) · [Five-minute walkthrough](https://github.com/vishalydv3406-rgb/text-to-learn/releases/download/v1.0.0/Text-to-Learn.mp4)
