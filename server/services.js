@@ -19,6 +19,22 @@ async function gemini(prompt, audio = false, schema) {
       };
   if (generationConfig.responseJsonSchema)
     delete generationConfig.responseJsonSchema.$schema;
+  // Keep the wire schema small. Length and count limits still apply before storage.
+  if (schema && schema === guideSchema) {
+    generationConfig.responseJsonSchema = JSON.parse(
+      JSON.stringify(generationConfig.responseJsonSchema, (key, value) =>
+        [
+          "minLength",
+          "maxLength",
+          "additionalProperties",
+          "minItems",
+          "maxItems",
+        ].includes(key)
+          ? undefined
+          : value,
+      ),
+    );
+  }
   const res = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" +
       model +
@@ -236,6 +252,7 @@ export async function visualGuide(item, level) {
     title: item.title,
     text: item.text.slice(0, 8000),
   });
+  let structured = true;
   const started = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -245,11 +262,31 @@ export async function visualGuide(item, level) {
           prompt +
           data,
         false,
-        null,
+        structured ? guideSchema : null,
       );
+      for (const [key, name] of [
+        ["steps", "Step"],
+        ["concepts", "Concept"],
+      ]) {
+        if (Array.isArray(result?.[key]))
+          result[key] = result[key].map((entry, i) => {
+            const title = name + " " + (i + 1);
+            if (typeof entry === "string") return { title, detail: entry };
+            return {
+              title: entry?.title || entry?.action || entry?.term || title,
+              detail:
+                entry?.detail ||
+                entry?.description ||
+                entry?.explanation ||
+                entry?.reasoning,
+            };
+          });
+      }
       return guideSchema.parse(result);
     } catch (err) {
+      if (err.providerStatus === 400) structured = false;
       const transient =
+        err.providerStatus === 400 ||
         err instanceof SyntaxError ||
         err instanceof z.ZodError ||
         [500, 502, 503, 504].includes(err.providerStatus) ||
