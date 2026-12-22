@@ -1,3 +1,4 @@
+import { Confidence, Insight } from "./Focus";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Route, ArrowRight, Sparkles } from "lucide-react";
@@ -9,6 +10,7 @@ function Check({ c, index, learn }) {
   const session = c.learning?.[base ? "placement" : "practice" + index];
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
+    [confidence, rate] = useState({}),
     [picks, pick] = useState({}),
     [submitted, show] = useState(false);
   const results = base
@@ -25,12 +27,14 @@ function Check({ c, index, learn }) {
               type: "submit",
               index,
               token: session.token,
+              confidence: session.questions.map((_, n) => confidence[n]),
               picks: session.questions.map((_, n) => picks[n]),
             }
           : { type: "prepare", index },
       );
       show(!!session);
       pick({});
+      rate({});
     } catch (e) {
       fail(e.message);
     } finally {
@@ -56,6 +60,11 @@ function Check({ c, index, learn }) {
                 {o}
               </label>
             ))}
+            <Confidence
+              disabled={busy}
+              value={confidence[n]}
+              onChange={(v) => rate((old) => ({ ...old, [n]: v }))}
+            />
           </fieldset>
         ))}
       {!session && results[0] && (
@@ -77,6 +86,7 @@ function Check({ c, index, learn }) {
                     {x.correct ? "Correct" : "Review"} · {x.topic}
                   </b>
                   <br />
+                  <Insight result={x} />
                   {x.explanation}
                 </p>
               ),
@@ -88,7 +98,9 @@ function Check({ c, index, learn }) {
         disabled={
           busy ||
           (!!session &&
-            session.questions.some((_, n) => picks[n] === undefined))
+            session.questions.some(
+              (_, n) => picks[n] === undefined || !confidence[n],
+            ))
         }
         onClick={run}
       >
@@ -147,8 +159,8 @@ export function Roadmap({ c, url, learn }) {
         <summary>Full roadmap · {rows.length} lessons</summary>
         <p>
           Missed questions come first. Corrected mistakes need a fresh check.
-          Strong lessons return for review after 2 days, or 7 after a successful
-          practice check.
+          Confident misses get priority. Review intervals change with mistakes
+          and successful practice.
         </p>
         {rows.map((row) => (
           <Next key={row.index} row={row} url={url} />

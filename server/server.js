@@ -1,3 +1,4 @@
+import { formats, snapshot } from "../shared/twin.js";
 import { miniLM, hfState } from "./huggingface.js";
 import { dashboard, audit, scope, courseId, record } from "./quality.js";
 import { answerCache } from "./answers.js";
@@ -114,12 +115,35 @@ app.get("/api/courses", async (req, res) => {
   );
   if (user.upsertedCount)
     await Course.insertMany(samples().map((c) => ({ ...c, owner })));
-  res.json(
-    await Course.find({ owner }, "-owner -_id -__v").sort({
-      createdAt: -1,
-      id: 1,
-    }),
-  );
+  const courses = await Course.find({ owner }, "-owner -_id -__v")
+    .sort({ createdAt: -1, id: 1 })
+    .lean();
+  // One retention checkpoint per active UTC day, including learners with pre-existing grades.
+  const now = Date.now(),
+    day = new Date(now).toISOString().slice(0, 10);
+  const writes = [];
+  for (const c of courses) {
+    const a = c.learning;
+    if (
+      !a ||
+      a.checkpoint === day ||
+      !Object.keys(a).some((k) => /^q\d+_/.test(k))
+    )
+      continue;
+    const event = snapshot(c, [], now);
+    writes.push({
+      updateOne: {
+        filter: { owner, id: c.id, "learning.checkpoint": { $ne: day } },
+        update: {
+          $set: { "learning.checkpoint": day },
+          $push: { "learning.days": { $each: [event], $slice: -120 } },
+        },
+      },
+    });
+    a.days = [...(a.days || []), event].slice(-120);
+  }
+  if (writes.length) await Course.bulkWrite(writes);
+  res.json(courses);
 });
 app.post("/api/courses", async (req, res) => {
   const input = z
@@ -181,10 +205,21 @@ app.post("/api/courses/:id/learning", async (req, res) => {
     flat = c.modules.flatMap((m) => m.lessons);
   const index = z.number().int().min(0).lt(flat.length),
     choice = z.number().int().min(0).max(3);
+  const confidence = z.enum(["high", "low"]),
+    format = z.enum(Object.keys(formats));
   const input = z
     .discriminatedUnion("type", [
+      z.object({ type: z.literal("exam"), date: z.iso.date().nullable() }),
+      z.object({
+        type: z.literal("study"),
+        index,
+        format,
+        seconds: z.number().int().min(1).max(60),
+      }),
       z.object({
         type: z.literal("quiz"),
+        confidence,
+        format,
         index,
         n: z.number().int().min(0).max(9),
         pick: choice,
@@ -194,6 +229,7 @@ app.post("/api/courses/:id/learning", async (req, res) => {
         type: z.literal("submit"),
         index: index.optional(),
         token: z.string().uuid(),
+        confidence: z.array(confidence).min(1).max(10),
         picks: z.array(choice).min(1).max(10),
       }),
     ])
@@ -204,12 +240,46 @@ app.post("/api/courses/:id/learning", async (req, res) => {
   const key = base ? "placement" : "practice" + i;
   const patch = {},
     filter = { _id: c._id, owner: req.owner };
+  if (input.type === "exam") {
+    await Course.updateOne(filter, { $set: { "learning.exam": input.date } });
+    return res.json({ exam: input.date });
+  }
+  if (input.type === "study") {
+    if (!item.text) return res.sendStatus(409);
+    const saved = await Course.findOneAndUpdate(
+      filter,
+      { $inc: { ["learning.study." + input.format]: input.seconds } },
+      { returnDocument: "after", projection: { "learning.study": 1 } },
+    ).lean();
+    if (!saved) return res.sendStatus(404);
+    return res.json({ study: saved.learning.study });
+  }
+  const answers = [];
+  function assess(q, index, id, pick, confidence, format) {
+    const result = { ...grade(q, pick, a[id]), confidence, format };
+    answers.push({
+      index,
+      confidence,
+      format,
+      correct: result.correct,
+      first: !a[id] || id.startsWith("review"),
+      question: q.question.slice(0, 500),
+      chosen: q.options[pick].slice(0, 400),
+      solution: q.options[q.answer].slice(0, 400),
+      explanation: q.explanation?.slice(0, 800),
+    });
+    return result;
+  }
   if (input.type === "quiz") {
     const q = item.quiz?.[input.n];
     if (!q || input.pick >= q.options.length)
       return res.status(400).json({ error: "Invalid quiz option." });
     const id = "q" + i + "_" + input.n;
-    patch[id] = grade(q, input.pick, a[id]);
+    if (a[id]?.pick === input.pick)
+      return res
+        .status(409)
+        .json({ error: "Choose a different option to retry." });
+    patch[id] = assess(q, i, id, input.pick, input.confidence, input.format);
   } else if (input.type === "prepare") {
     if (a[key]) return res.json({ [key]: a[key] });
     if (!base && !item.text)
@@ -240,6 +310,7 @@ app.post("/api/courses/:id/learning", async (req, res) => {
         .status(409)
         .json({ error: "This check has changed. Reopen the course." });
     if (
+      input.confidence.length !== input.picks.length ||
       input.picks.length !== session.questions.length ||
       session.questions.some((q, n) => input.picks[n] >= q.options.length)
     )
@@ -248,7 +319,7 @@ app.post("/api/courses/:id/learning", async (req, res) => {
     session.questions.forEach((q, n) => {
       const id = base ? "base" + n : "review" + i;
       patch[id] = {
-        ...grade(q, input.picks[n], a[id]),
+        ...assess(q, base ? n * 3 : i, id, input.picks[n], input.confidence[n]),
         question: q.question,
         explanation: q.explanation,
       };
@@ -260,6 +331,32 @@ app.post("/api/courses/:id/learning", async (req, res) => {
     ),
   };
   if (input.type === "submit") update.$unset = { ["learning." + key]: 1 };
+  if (answers.length) {
+    const event = snapshot(
+      { modules: c.modules, learning: { ...a, ...patch } },
+      answers,
+    );
+    filter["learning.sequence"] = a.sequence ?? { $exists: false };
+    update.$inc = { "learning.sequence": 1 };
+    update.$push = { "learning.timeline": { $each: [event], $slice: -240 } };
+    patch.timeline = [...(a.timeline || []), event].slice(-240);
+    patch.sequence = (a.sequence || 0) + 1;
+    const first = answers[0];
+    if (first.format && first.first) {
+      const previous = a.formatScores?.[first.format] || {
+        count: 0,
+        correct: 0,
+      };
+      patch.formatScores = {
+        ...a.formatScores,
+        [first.format]: {
+          count: previous.count + 1,
+          correct: previous.correct + Number(first.correct),
+        },
+      };
+      update.$set["learning.formatScores"] = patch.formatScores;
+    }
+  }
   const result = await Course.updateOne(filter, update);
   if (!result.matchedCount)
     return res.status(409).json({

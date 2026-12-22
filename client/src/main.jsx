@@ -1,3 +1,4 @@
+import Twin from "./Twin";
 import { Quality } from "./Quality";
 import Studio from "./Studio";
 import Import from "./Import";
@@ -185,6 +186,15 @@ function App() {
             <div className="popup">
               <b>{name}</b>
               {!demo && courses && (
+                <Link
+                  className="twinLink"
+                  to="/twin"
+                  onClick={() => toggle(false)}
+                >
+                  Learning twin ↗
+                </Link>
+              )}
+              {!demo && courses && (
                 <Link to="/quality" onClick={() => toggle(false)}>
                   AI evaluation dashboard →
                 </Link>
@@ -235,6 +245,13 @@ function App() {
         </main>
       ) : courses ? (
         <Routes>
+          {!demo && (
+            <Route
+              path="/twin/:id?"
+              element={<Twin courses={courses} learn={learn} />}
+            />
+          )}
+
           {!demo && (
             <Route
               path="/quality"

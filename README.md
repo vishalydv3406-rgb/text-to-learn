@@ -2,6 +2,15 @@
 
 [Connect Gemini, Atlas, Auth0, Render and Vercel](SETUP.md) · Run `npm run setup` for local credential entry and `npm run check:env` for a format check.
 
+## Phase 2 · Personal learning
+
+Open **Learning twin** in the profile menu for a library view or from a course to set an exam date and replay history. These features run in the full Express app. The template demo keeps its original local quizzes.
+
+- The digital twin tracks each lesson as a concept. Mastery includes quiz coverage and gives corrected answers 60% credit until a successful fresh check. Retained mastery discounts for the time since assessment. Exam readiness averages the retained estimates across all lessons, including untested lessons as zero once evidence exists. A forecast assumes no additional practice. It is a planning aid, not a predicted exam score.
+- Choose text, diagram, example or exercise in the lesson. The selected format is recorded with first quiz attempts. The timer counts visible lesson time, pauses after 90 seconds of inactivity and syncs in 30-second batches, on switches and when answering. Closing a tab can lose unsynced seconds. Time per first answer is a pace estimate. The suggested format uses first-answer accuracy after two observations per eligible format, then study time as a tiebreaker. It is an observed association. New Gemini lessons use the course's suggested format, pace and practice ratio.
+- Choose low or high confidence before submitting a quiz, starting check or fresh practice check. Confident mistakes get priority. Uncertain correct answers prompt a new verification question. The calibration panel groups recent responses and explains how to revisit them.
+- The Time Machine keeps up to 240 submissions plus 120 active-day checkpoints per course. Checkpoints are taken on the first library load of a UTC day after quiz activity. History contains selected answers and explanations, with long strings shortened. Old grades remain available. Prior confidence and time are not inferred. Course deletion removes the attached profile and replay history.
+
 ## Phase 1 · Reliability and evaluation
 
 Open the learner profile and select **AI evaluation dashboard**. The default view shows your own metrics by course. An administrator can enable the aggregate view by setting the server variable QUALITY_ADMIN_SUB to their exact Auth0 subject. This is disabled by default. The 30-day MongoDB event log stores identifiers, usage, timings, outcome counts and optional ratings, without question or answer text. The dashboard samples the latest 5,000 events. Cost is illustrative. Set EST_INPUT_PER_M, EST_OUTPUT_PER_M and EST_EMBED_PER_M to your USD rates per million tokens. Defaults of 0.25, 1.50 and 0.15 are example assumptions. Missing provider usage is excluded. Local inference has no external token charge. The keyword benchmark is a five-query regression fixture.

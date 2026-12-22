@@ -1,0 +1,310 @@
+.twin {
+  padding-block: 30px 90px;
+  max-width: 1060px;
+  overflow-wrap: anywhere;
+}
+.twinLink {
+  display: block;
+  color: #156254;
+  padding: 12px 0;
+}
+.twin select,
+.exam input {
+  border: 1px solid #bed2ca;
+  background: white;
+  padding: 10px 14px;
+  border-radius: 12px;
+  min-width: 0;
+  max-width: 58%;
+}
+.twinHero,
+.memory {
+  background:
+    radial-gradient(ellipse at 90% 8%, #2b6559, transparent 65%), #102f32;
+  color: #fcf9f3;
+  border-radius: 26px;
+  padding: clamp(20px, 4vw, 42px);
+  margin: 24px 0;
+}
+.twinHero {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  justify-content: space-between;
+}
+.twinHero h1 {
+  font: 400 clamp(34px, 4.3vw, 58px)/1.1 Georgia;
+  margin: 16px 0;
+}
+.twinHero small,
+.memory small {
+  color: #b8ead4;
+}
+.twinHero > div > small {
+  letter-spacing: 2px;
+}
+.twinHero a {
+  color: #ffb684;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.twinRing {
+  width: 174px;
+  height: 174px;
+  flex-shrink: 0;
+  background: conic-gradient(#ffab72 var(--amount), #ffffff26 0);
+  padding: 10px;
+  border-radius: 50%;
+}
+.twinRing div {
+  background: #163f3b;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  height: 100%;
+}
+.twinRing strong {
+  font: 42px Georgia;
+}
+.twinFacts,
+.twinGrid,
+.memoryScore {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.twinFacts div,
+.exam,
+.twinGrid section,
+.skills,
+.focusBox {
+  padding: clamp(16px, 2.4vw, 26px);
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid #dbe6dc;
+}
+.twinFacts b,
+.skills small,
+.memoryScore strong,
+.skills span b {
+  display: block;
+}
+.twinFacts b,
+.memoryScore strong {
+  font-size: clamp(18px, 2.5vw, 28px);
+  margin-top: 6px;
+}
+.twinGrid {
+  grid-template-columns: 1fr 1fr;
+  margin: 22px 0;
+}
+.twinGrid section {
+  min-width: 0;
+}
+.twin h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  margin: 0 0 16px;
+}
+.twin summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 14px 0;
+  border-top: 1px solid #849c913b;
+}
+.twin p,
+.twin small {
+  line-height: 1.65;
+}
+.twin small {
+  display: block;
+}
+.exam,
+.focusBox {
+  margin: 20px 0;
+  background: #f0f5eb;
+}
+.exam b {
+  font-size: 25px;
+  color: #135f50;
+}
+.examFields,
+.focusModes,
+.certainty,
+.focusTitle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.examFields,
+.certainty,
+.focusModes {
+  margin: 14px 0;
+}
+.examFields label {
+  flex-wrap: wrap;
+}
+.exam input {
+  max-width: 100%;
+}
+.twin button,
+.focusBox button,
+.certainty button {
+  border-radius: 14px;
+  padding: 9px 14px;
+  background: white;
+  color: #143a34;
+  border: 1px solid #ccdad3;
+  font-size: 14px;
+}
+.twin .exam button,
+.focusBox button[aria-pressed="true"],
+.certainty button[aria-pressed="true"] {
+  background: #13544d;
+  color: white;
+}
+.focusTitle {
+  justify-content: space-between;
+}
+.focusBody {
+  padding: 15px;
+  background: white;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.focusBody pre {
+  white-space: pre-wrap;
+}
+.focusBody p:first-child {
+  margin-top: 0;
+}
+.treeTwin {
+  text-align: center;
+}
+.treeTwin span {
+  display: block;
+  font-size: 24px;
+}
+.treeTwin b {
+  display: inline-block;
+  border: 1px solid #408677;
+  border-radius: 12px;
+  padding: 8px;
+  margin: 4px;
+  background: #e5f5eb;
+}
+.formatResult {
+  margin: 14px 0;
+}
+.formatResult progress,
+.memory input {
+  width: 100%;
+  accent-color: #238072;
+}
+.memory input {
+  accent-color: #ffad65;
+  cursor: pointer;
+}
+.memoryScore {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.twin .memory > svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 18px;
+}
+.memory article,
+.memory details {
+  padding: 14px 0;
+}
+.memory article a {
+  color: #ffbc8a;
+}
+.memory details button {
+  margin: 7px 0;
+  text-align: left;
+}
+.skills a {
+  padding: 17px 0;
+  border-top: 1px solid #dee5da;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 95px 82px;
+  gap: 14px;
+  align-items: center;
+}
+.skills small,
+.skills span {
+  font-weight: 500;
+  font-size: 13px;
+}
+.skills span b {
+  font-size: 18px;
+  color: #13564d;
+}
+.insight {
+  display: block;
+  padding: 12px;
+  border-radius: 12px;
+  background: #edf4e7;
+  margin: 8px 0;
+}
+.certainty {
+  font-size: 14px;
+}
+.twin button:disabled,
+.focusBox button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 690px) {
+  .twinHero {
+    align-items: start;
+    flex-direction: column-reverse;
+    gap: 15px;
+  }
+  .twinRing {
+    width: 108px;
+    height: 108px;
+    padding: 6px;
+  }
+  .twinRing strong {
+    font-size: 26px;
+  }
+  .twinFacts {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .twinGrid {
+    grid-template-columns: 1fr;
+  }
+  .skills a {
+    grid-template-columns: 1fr 1fr;
+  }
+  .skills a div {
+    grid-column: 1/-1;
+  }
+  .twin select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .memoryScore {
+    gap: 7px;
+  }
+  .memoryScore small {
+    font-size: 11px;
+  }
+  .focusModes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .focusModes button {
+    justify-content: center;
+  }
+}

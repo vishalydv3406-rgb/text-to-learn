@@ -1,3 +1,4 @@
+import { Confidence, Focus, Insight, useStudy } from "./Focus";
 import { Review } from "./Quality";
 import { Coaching } from "./Adaptive";
 import VisualGuide from "./VisualGuide";
@@ -57,7 +58,10 @@ async function download(node, title) {
   }
   doc.save(title + ".pdf");
 }
-function Quiz({ q, n, c, index, learn }) {
+function Quiz({ q, n, c, index, learn, format, flush }) {
+  const [choice, mark] = useState(null),
+    [confidence, rate] = useState(null);
+  const result = c.learning?.["q" + index + "_" + n];
   const [local, select] = useState(null),
     [saving, save] = useState(false),
     [error, fail] = useState("");
@@ -73,7 +77,10 @@ function Quiz({ q, n, c, index, learn }) {
     save(true);
     fail("");
     try {
-      await learn(c, { type: "quiz", index, n, pick: i });
+      flush.current();
+      await learn(c, { type: "quiz", index, n, pick: i, confidence, format });
+      mark(null);
+      rate(null);
     } catch (e) {
       fail("Answer not saved. " + e.message);
     } finally {
@@ -81,25 +88,43 @@ function Quiz({ q, n, c, index, learn }) {
     }
   }
   return (
-    <section className="module">
+    <section className="module phaseQuiz">
       <h3>
         {n + 1}. {q.question}
       </h3>
       {q.options.map((o, i) => (
         <button
           key={i}
-          className={"line " + (pick === i ? "selected" : "")}
+          className={"line " + ((choice ?? pick) === i ? "selected" : "")}
           disabled={saving}
-          aria-pressed={pick === i}
-          onClick={() => answer(i)}
+          aria-pressed={(choice ?? pick) === i}
+          onClick={() => (learn ? mark(i) : answer(i))}
         >
           {o}
         </button>
       ))}
-      {saving && <p role="status">Saving answer…</p>}
+      {learn && (
+        <>
+          <Confidence value={confidence} onChange={rate} disabled={saving} />
+          <button
+            className="primary"
+            disabled={
+              saving || choice === null || choice === pick || !confidence
+            }
+            onClick={() => answer(choice)}
+          >
+            {saving
+              ? "Saving…"
+              : pick === null
+                ? "Submit answer"
+                : "Update answer"}
+          </button>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       {pick !== null && (
         <p role="status">
+          {learn && <Insight result={result} />}
           <b>{pick === q.answer ? "Correct!" : "Try again."}</b> {q.explanation}
         </p>
       )}
@@ -115,6 +140,7 @@ export default function Lesson({ c, change, api, index, url, flat, learn }) {
     [video, setVideo] = useState(""),
     [audio, setAudio] = useState(""),
     [busy, setBusy] = useState("");
+  const { format, choose, flush } = useStudy(c, index, learn, item);
   const path =
     "courses/" + c.id + "/" + Math.floor(index / 3) + "/" + (index % 3);
   useEffect(() => {
@@ -194,6 +220,7 @@ export default function Lesson({ c, change, api, index, url, flat, learn }) {
           Download PDF
         </button>
       </div>
+      {learn && <Focus {...{ c, item, format, choose }} />}
       {!item.guide && !import.meta.env.VITE_DEMO && (
         <div className="module">
           <b>Visual guide</b>
@@ -290,7 +317,7 @@ export default function Lesson({ c, change, api, index, url, flat, learn }) {
         </p>
       )}
       {item.quiz.map((q, n) => (
-        <Quiz key={n} {...{ q, n, c, index, learn }} />
+        <Quiz key={n} {...{ q, n, c, index, learn, format, flush }} />
       ))}
       {learn && <Coaching {...{ c, index, url, learn }} />}
       <div className="row filters">

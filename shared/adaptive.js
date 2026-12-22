@@ -9,7 +9,13 @@ export function roadmap(c, now = Date.now()) {
       const answers = quiz.map((q, n) => a["q" + index + "_" + n]);
       const answered = answers.filter(Boolean).length;
       const correct = answers.filter((x) => x?.correct).length;
-      const missed = answers.findIndex((x) => x && !x.correct);
+      const confidentMiss = answers.findIndex(
+        (x) => x && !x.correct && x.confidence === "high",
+      );
+      const missed =
+        confidentMiss >= 0
+          ? confidentMiss
+          : answers.findIndex((x) => x && !x.correct);
       const fixed = answers.some((x) => x?.missed);
       const review = a["review" + index];
       const complete = answered > 0 && answered === quiz.length;
@@ -68,6 +74,22 @@ export function roadmap(c, now = Date.now()) {
         reason = base.correct
           ? "Your starting check suggests prior knowledge. Confirm it with the lesson quiz."
           : "Your starting check flagged " + base.topic + ".";
+      }
+      if (
+        confidentMiss >= 0 ||
+        (review?.confidence === "high" && !review.correct)
+      ) {
+        rank = -1;
+        reason = "Possible misconception. " + reason;
+      } else if (
+        state === "Strong" &&
+        answers.some((x) => x.confidence === "low") &&
+        !review?.correct
+      ) {
+        state = "Verify";
+        rank = 1;
+        reason =
+          "You answered correctly with low confidence. Check your reasoning with a fresh question.";
       }
       return {
         index,
