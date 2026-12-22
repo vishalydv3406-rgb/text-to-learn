@@ -2,6 +2,7 @@ services:
   - type: web
     name: text-to-learn
     runtime: node
+    plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
@@ -10,6 +11,10 @@ services:
         value: "24"
       - key: NODE_ENV
         value: production
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
       - key: AUTH0_ISSUER
         sync: false
       - key: AUTH0_AUDIENCE

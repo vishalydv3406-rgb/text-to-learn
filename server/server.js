@@ -29,6 +29,7 @@ const schema = new mongoose.Schema(
   {
     owner: { type: String, required: true },
     id: String,
+    topic: String,
     title: String,
     description: String,
     level: String,
@@ -45,9 +46,12 @@ const Course = mongoose.model("Course", schema);
 const User = mongoose.model("User", { sub: { type: String, unique: true } });
 app.use(express.json({ limit: "8kb" }));
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
-app.get("/api/health", (_, res) =>
-  res.json({ ready: mongoose.connection.readyState === 1 }),
-);
+app.get("/api/health", (_, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res
+    .status(ready ? 200 : 503)
+    .json({ ready, generation: env.GEMINI_API_KEY ? "gemini" : "template" });
+});
 if (secured)
   app.use(
     "/api",
@@ -149,16 +153,14 @@ app.use((err, req, res, next) => {
     !err.issues.some((i) => ["modules", "quiz", "text"].includes(i.path[0]))
       ? 400
       : err.status || 502;
-  res
-    .status(status)
-    .json({
-      error:
-        status === 400
-          ? "Check your input."
-          : status === 401
-            ? "Please sign in again."
-            : "Request failed. Check the service configuration and try again.",
-    });
+  res.status(status).json({
+    error:
+      status === 400
+        ? "Check your input."
+        : status === 401
+          ? "Please sign in again."
+          : "Request failed. Check the service configuration and try again.",
+  });
 });
 app.listen(
   env.PORT || 5000,
