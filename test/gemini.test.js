@@ -1,6 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { outline, enrich } from "../server/services.js";
+import { outline, enrich, tutorAnswer } from "../server/services.js";
+test("Tutor retries a temporary failure once but never replays quota errors", async (t) => {
+  const statuses = [503, 200, 429];
+  t.mock.method(globalThis, "fetch", async () => {
+    const status = statuses.shift();
+    return status === 200
+      ? Response.json({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      answer: "Study the moon",
+                      evidence: [],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        })
+      : new Response("", { status });
+  });
+  assert.equal((await tutorAnswer("Moon", [])).answer, "Study the moon");
+  await assert.rejects(tutorAnswer("Moon", []), { providerStatus: 429 });
+  assert.equal(statuses.length, 0);
+});
 test("Gemini preserves learner intent across outline and lesson requests", async (t) => {
   const topic = "Astronomy for a garden telescope";
   let requests = [];
@@ -33,7 +60,6 @@ test("Gemini preserves learner intent across outline and lesson requests", async
     },
     lesson,
     { ...lesson, quiz: [] },
-    lesson,
   ];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const body = JSON.parse(options.body);
@@ -48,18 +74,6 @@ test("Gemini preserves learner intent across outline and lesson requests", async
   });
   const course = await outline({ topic, level: "Beginner", size: 3 });
   assert.equal((await enrich(course, 0, 1)).title, "Lenses");
-  assert.equal((await enrich(course, 0, 2)).quiz.length, 4);
-  assert.equal(requests.length, 4);
-});
-test("Gemini retries a temporary outage once and stops on quota errors", async (t) => {
-  const statuses = [503, 503, 429];
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async () => new Response("", { status: statuses.shift() }),
-  );
-  const course = { topic: "astronomy", level: "Beginner", size: 3 };
-  await assert.rejects(outline(course), { status: 503 });
-  await assert.rejects(outline(course), { status: 429 });
-  assert.equal(statuses.length, 0);
+  await assert.rejects(enrich(course, 0, 2), { name: "ZodError" });
+  assert.equal(requests.length, 3);
 });

@@ -28,24 +28,47 @@ export function retrieve(course, question, current) {
     .forEach((lesson, index) => {
       if (!lesson.text) return;
       const title = lesson.title;
+      const g = lesson.guide;
+      const extra = g
+        ? [
+            g.focus + " — " + g.introduction,
+            ...[...g.concepts, ...g.steps].map(
+              (s) => s.title + " — " + s.detail,
+            ),
+            g.decision.question +
+              " Yes: " +
+              g.decision.yes +
+              " No: " +
+              g.decision.no,
+            g.example + " " + g.solution,
+            g.pitfall,
+            g.picture.caption,
+          ]
+        : [];
       for (const text of [
         lesson.text,
+        ...extra,
         lesson.code,
         lesson.exercise,
         lesson.hinglish,
       ].filter(Boolean)) {
-        for (const passage of text.match(
-          /[\s\S]{1,850}(?:\s|$)|[\s\S]{1,850}/gu,
-        ) || []) {
-          if (restricted(passage + " " + title)) continue;
-          docs.push({
-            title,
-            index,
-            passage: passage.trim(),
-            heading: tokens(title),
-            words: tokens(passage),
-          });
-        }
+        for (const paragraph of text.split(/\n{2,}/u))
+          for (const passage of paragraph.match(
+            /[\s\S]{1,850}(?:\s|$)|[\s\S]{1,850}/gu,
+          ) || []) {
+            if (restricted(passage + " " + title)) continue;
+            docs.push({
+              title,
+              index,
+              passage: passage.trim(),
+              heading: tokens(title),
+              words:
+                passage
+                  .normalize("NFKC")
+                  .toLowerCase()
+                  .match(/[\p{L}\p{M}\p{N}]+/gu) || [],
+            });
+          }
       }
     });
   const terms = tokens(question);
@@ -53,19 +76,37 @@ export function retrieve(course, question, current) {
     (t) =>
       docs.filter((d) => d.words.includes(t) || d.heading.includes(t)).length,
   );
-  const scores = docs.map((d) => {
-    const score = terms.reduce(
-      (sum, t, j) =>
-        sum +
-        (d.heading.includes(t) ? 3 : d.words.includes(t) ? 1 : 0) *
-          Math.log(1 + docs.length / (1 + freq[j])),
-      0,
-    );
-    return { ...d, score: score * (current === d.index ? 1.15 : 1) };
-  });
-  return scores
+  // BM25 with a title boost, then diversify the four evidence slots.
+  const avg = docs.reduce((n, d) => n + d.words.length, 0) / docs.length || 1;
+  const scores = docs
+    .map((d) => {
+      const score = terms.reduce((sum, t, j) => {
+        const tf = d.words.filter((w) => w === t).length;
+        const idf = Math.log(
+          1 + (docs.length - freq[j] + 0.5) / (freq[j] + 0.5),
+        );
+        const rank =
+          (tf * 2.2) / (tf + 1.2 * (0.25 + (0.75 * d.words.length) / avg));
+        return sum + idf * (rank + (d.heading.includes(t) ? 2 : 0));
+      }, 0);
+      return { ...d, score: score * (current === d.index ? 1.15 : 1) };
+    })
     .filter((d) => d.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score);
+  const selected = [];
+  const seen = new Set();
+  for (const d of scores) {
+    if (seen.has(d.passage)) continue;
+    seen.add(d.passage);
+    selected.push(d);
+  }
+  const best = selected[0];
+  if (!best) return [];
+  const other = selected.find(
+    (d) => d.index !== best.index && d.score >= best.score * 0.35,
+  );
+  if (other && selected.indexOf(other) > 3) selected.splice(3, 0, other);
+  return selected
     .slice(0, 4)
     .map(({ title, index, passage }) => ({ title, index, passage }));
 }
@@ -98,7 +139,12 @@ export async function respond(course, question, current, generate) {
       throw Error();
     const cited = result.evidence.map(({ id, quote }) => {
       const doc = sources[id];
-      if (!doc || quote.trim().length < 8 || !doc.passage.includes(quote))
+      const normalize = (text) => text.trim().replace(/\s+/gu, " ");
+      if (
+        !doc ||
+        quote.trim().length < 8 ||
+        !normalize(doc.passage).includes(normalize(quote))
+      )
         throw Error();
       return { ...doc, passage: quote };
     });

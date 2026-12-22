@@ -1,6 +1,10 @@
+import { Coaching } from "./Adaptive";
+import VisualGuide from "./VisualGuide";
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Download, Check, ArrowRight, Volume2 } from "lucide-react";
+import capture from "html2canvas";
+import { jsPDF } from "jspdf";
 // Keep long generated paragraphs readable on screen and across PDF page breaks.
 function paragraphs(text) {
   return text
@@ -21,15 +25,14 @@ function paragraphs(text) {
     })
     .map((part, i) => <p key={i}>{part}</p>);
 }
+
 async function download(node, title) {
-  const [{ default: capture }, { jsPDF }] = await Promise.all([
-    import("html2canvas"),
-    import("jspdf"),
-  ]);
   const doc = new jsPDF();
   let y = 14;
   for (const element of [...node.children].flatMap((e) =>
-    e.className === "print" ? [...e.children] : [e],
+    e.className === "print" || e.classList.contains("vg")
+      ? [...e.children]
+      : [e],
   )) {
     const canvas = await capture(element, {
       scale: 1.75,
@@ -53,8 +56,29 @@ async function download(node, title) {
   }
   doc.save(title + ".pdf");
 }
-function Quiz({ q, n }) {
-  const [pick, select] = useState(null);
+function Quiz({ q, n, c, index, learn }) {
+  const [local, select] = useState(null),
+    [saving, save] = useState(false),
+    [error, fail] = useState("");
+  const pick = learn
+    ? (c.learning?.["q" + index + "_" + n]?.pick ?? null)
+    : local;
+  async function answer(i) {
+    if (!learn) {
+      select(i);
+      return;
+    }
+    if (saving || i === pick) return;
+    save(true);
+    fail("");
+    try {
+      await learn(c, { type: "quiz", index, n, pick: i });
+    } catch (e) {
+      fail("Answer not saved. " + e.message);
+    } finally {
+      save(false);
+    }
+  }
   return (
     <section className="module">
       <h3>
@@ -64,11 +88,15 @@ function Quiz({ q, n }) {
         <button
           key={i}
           className={"line " + (pick === i ? "selected" : "")}
-          onClick={() => select(i)}
+          disabled={saving}
+          aria-pressed={pick === i}
+          onClick={() => answer(i)}
         >
           {o}
         </button>
       ))}
+      {saving && <p role="status">Saving answer…</p>}
+      {error && <p role="alert">{error}</p>}
       {pick !== null && (
         <p role="status">
           <b>{pick === q.answer ? "Correct!" : "Try again."}</b> {q.explanation}
@@ -77,10 +105,11 @@ function Quiz({ q, n }) {
     </section>
   );
 }
-export default function Lesson({ c, change, api, index, url, flat }) {
+export default function Lesson({ c, change, api, index, url, flat, learn }) {
   const item = flat[index],
     done = c.done.includes(index),
     ref = useRef();
+  const [attempt, retry] = useState(0);
   const [error, fail] = useState(""),
     [video, setVideo] = useState(""),
     [audio, setAudio] = useState(""),
@@ -97,7 +126,9 @@ export default function Lesson({ c, change, api, index, url, flat }) {
           modules[Math.floor(index / 3)].lessons[index % 3] = data;
           change(c, { modules }, true);
         })
-        .catch((e) => fail(e.message));
+        .catch((e) => {
+          if (active) fail(e.message || "Lesson generation failed.");
+        });
     else if (!import.meta.env.VITE_DEMO)
       api("youtube?query=" + encodeURIComponent(item.query))
         .then((r) => setVideo(r.id))
@@ -105,7 +136,7 @@ export default function Lesson({ c, change, api, index, url, flat }) {
     return () => {
       active = false;
     };
-  }, [item.text]);
+  }, [item.text, attempt]);
   useEffect(
     () => () => {
       if (audio) URL.revokeObjectURL(audio);
@@ -127,10 +158,25 @@ export default function Lesson({ c, change, api, index, url, flat }) {
     return (
       <p>
         {error || "Preparing your lesson…"}{" "}
-        {error && <button onClick={() => location.reload()}>Retry</button>}
+        {error && (
+          <button
+            onClick={() => {
+              fail("");
+              retry((n) => n + 1);
+            }}
+          >
+            Retry
+          </button>
+        )}
       </p>
     );
   const query = encodeURIComponent(item.query);
+  async function buildGuide() {
+    const guide = await api(path + "/guide", "POST");
+    const modules = structuredClone(c.modules);
+    modules[Math.floor(index / 3)].lessons[index % 3].guide = guide;
+    await change(c, { modules }, true);
+  }
   return (
     <>
       <div className="row heading">
@@ -147,6 +193,22 @@ export default function Lesson({ c, change, api, index, url, flat }) {
           Download PDF
         </button>
       </div>
+      {!item.guide && !import.meta.env.VITE_DEMO && (
+        <div className="module">
+          <b>Visual guide</b>
+          <p>
+            Add an illustration, a concept map, a decision flowchart and a
+            worked example to this lesson and its PDF.
+          </p>
+          <button
+            className="primary"
+            disabled={!!busy}
+            onClick={() => run("Drawing your visual guide…", buildGuide)}
+          >
+            Build visual guide
+          </button>
+        </div>
+      )}
       {busy || error ? <p role="status">{busy || error}</p> : null}
       <div ref={ref}>
         <h1>{item.title}</h1>
@@ -159,6 +221,7 @@ export default function Lesson({ c, change, api, index, url, flat }) {
         </ul>
         {paragraphs(item.text)}
         {item.code && <pre>{item.code}</pre>}
+        {item.guide && <VisualGuide guide={item.guide} />}
         <h3>Try it yourself</h3>
         <p>{item.exercise}</p>
         {item.hinglish && paragraphs(item.hinglish)}
@@ -218,12 +281,20 @@ export default function Lesson({ c, change, api, index, url, flat }) {
         />
       )}
       <h2>Knowledge check</h2>
+      {learn && (
+        <p>
+          Each answer updates your learning path. You can correct a mistake and
+          verify it with fresh practice.
+        </p>
+      )}
       {item.quiz.map((q, n) => (
-        <Quiz key={n} {...{ q, n }} />
+        <Quiz key={n} {...{ q, n, c, index, learn }} />
       ))}
+      {learn && <Coaching {...{ c, index, url, learn }} />}
       <div className="row filters">
         <button
           className="primary"
+          disabled={!!busy}
           onClick={() =>
             change(c, {
               done: done

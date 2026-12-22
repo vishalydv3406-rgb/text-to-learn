@@ -1,0 +1,141 @@
+.vg {
+  margin: 28px 0;
+  overflow-wrap: anywhere;
+}
+.vg > div {
+  padding: 12px 4px;
+}
+.vg .vg-tag {
+  color: #aa4216;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 800;
+  font-size: 12px;
+}
+.reader .vg h2,
+.reader .vg h3 {
+  margin: 8px 0;
+}
+.reader .vg p {
+  margin: 6px 0;
+  white-space: pre-line;
+}
+.vg figure {
+  margin: 12px 0 22px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #102338;
+  color: #fff;
+}
+.reader .vg svg.vg-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vg figcaption {
+  padding: 16px 20px;
+  line-height: 1.6;
+  background: #19324b;
+  font-size: 14px;
+}
+.vg .vg-map,
+.vg .vg-fork {
+  text-align: center;
+}
+.vg strong {
+  display: block;
+  width: fit-content;
+  max-width: 95%;
+  margin: 10px auto 0;
+  padding: 14px 22px;
+  background: #184843;
+  color: white;
+  border-radius: 14px;
+}
+.vg-map > div,
+.vg-fork > div {
+  display: flex;
+  gap: 8px;
+  position: relative;
+  padding-top: 36px;
+}
+.vg-map > div:before,
+.vg-fork > div:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 19px;
+  border-left: 2px solid #70a69a;
+}
+.vg-map > div:after,
+.vg-fork > div:after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 16.5%;
+  right: 16.5%;
+  border-top: 2px solid #70a69a;
+}
+.vg-fork > div:after {
+  left: 24.5%;
+  right: 24.5%;
+}
+.vg-map > div > b,
+.vg-fork > div > div {
+  flex: 1;
+  min-width: 0;
+  background: #e3f3ed;
+  padding: 14px 10px;
+  position: relative;
+  border-radius: 12px;
+  color: #153f40;
+}
+.vg-map > div > b:before,
+.vg-fork > div > div:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  height: 18px;
+  border-left: 2px solid #70a69a;
+}
+.vg-fork > div > div {
+  text-align: left;
+}
+.vg-fork > div > div:last-child,
+.vg .vg-problem {
+  background: #fff1e5;
+  color: #793416;
+}
+.vg .vg-step,
+.vg .vg-problem {
+  padding: 18px 20px;
+  border-radius: 14px;
+  margin: 12px 0;
+}
+.vg .vg-step {
+  border: 1px solid #b8d6d0;
+  background: #f3faf8;
+}
+.vg-step span {
+  display: block;
+  text-align: center;
+  font-size: 24px;
+  color: #186756;
+}
+.vg .vg-fork {
+  padding-top: 0;
+}
+@media (max-width: 560px) {
+  .vg-map > div > b {
+    font-size: 12px;
+    padding: 10px 4px;
+  }
+  .reader .vg-fork p {
+    font-size: 14px;
+  }
+  .vg .vg-step {
+    padding: 12px;
+  }
+}

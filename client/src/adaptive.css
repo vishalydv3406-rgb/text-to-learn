@@ -1,0 +1,118 @@
+.ad-panel {
+  margin: 28px 0;
+  padding: clamp(16px, 4vw, 28px);
+  background: #eff6f2;
+  color: #163c39;
+  border: 1px solid #cde2d9;
+  border-radius: 20px;
+  line-height: 1.5;
+}
+.ad-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-weight: 800;
+  font-size: 20px;
+}
+.ad-title > span {
+  margin-left: auto;
+  font-size: 13px;
+  background: #d9eae1;
+  padding: 6px 12px;
+  border-radius: 16px;
+}
+.reader .ad-panel p {
+  font-size: 15px;
+  margin: 12px 0;
+}
+.reader .ad-panel h3 {
+  font-size: 14px;
+  margin: 20px 0 8px;
+}
+.ad-panel details {
+  margin: 16px 0 0;
+}
+.ad-panel summary,
+.ad-check label {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+}
+.ad-check fieldset {
+  border: none;
+  padding: 12px 0;
+  margin: 0;
+  min-width: 0;
+}
+.ad-check legend {
+  font-weight: 750;
+  padding: 8px 0 0;
+}
+.ad-check label {
+  background: white;
+  padding: 10px;
+  margin: 5px 0;
+  border: 1px solid #dce6e2;
+  border-radius: 10px;
+  display: flex;
+  gap: 10px;
+}
+.ad-check label:has(:checked) {
+  border-color: #186256;
+  background: #def0e9;
+}
+.ad-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: #186256;
+}
+.ad-panel .ad-action {
+  color: white;
+  background: #174742;
+  border-radius: 22px;
+  padding: 11px 17px;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.ad-action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ad-panel .ad-next {
+  display: flex;
+  background: white;
+  border: 1px solid #d9e7df;
+  padding: 14px 18px;
+  border-radius: 13px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+}
+.ad-panel .ad-next:hover {
+  border-color: #288176;
+  color: #174742;
+}
+.ad-next strong,
+.ad-next span {
+  display: block;
+}
+.ad-next span span {
+  font-size: 14px;
+  color: #475e58;
+  font-weight: 500;
+}
+.reader .ad-next small {
+  font-size: 12px;
+  color: #9e3c19;
+}
+.ad-back {
+  display: block;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.ad-panel [role="alert"] {
+  color: #902b19;
+}

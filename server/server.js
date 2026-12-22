@@ -1,3 +1,5 @@
+import { grade } from "../shared/adaptive.js";
+import { requestOutline } from "./course-outline.js";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -10,12 +12,13 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createCourse, samples } from "../shared/course.js";
 import {
+  makeCheck,
+  visualGuide,
   outline,
   enrich,
   speech,
   video,
   tutorAnswer,
-  GenerationError,
 } from "./services.js";
 import { respond, restricted } from "../shared/tutor.js";
 const env = process.env,
@@ -47,6 +50,7 @@ const schema = new mongoose.Schema(
     modules: [mongoose.Schema.Types.Mixed],
     done: [Number],
     saved: Boolean,
+    learning: mongoose.Schema.Types.Mixed,
   },
   { timestamps: true },
 );
@@ -57,9 +61,11 @@ app.use(express.json({ limit: "8kb" }));
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
 app.get("/api/health", (_, res) => {
   const ready = mongoose.connection.readyState === 1;
-  res
-    .status(ready ? 200 : 503)
-    .json({ ready, generation: env.GEMINI_API_KEY ? "gemini" : "template" });
+  res.status(ready ? 200 : 503).json({
+    ready,
+    generation: env.GEMINI_API_KEY ? "gemini" : "template",
+    revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
+  });
 });
 if (secured)
   app.use(
@@ -112,9 +118,13 @@ app.post("/api/courses", async (req, res) => {
       size: z.union([z.literal(0), z.literal(3)]),
     })
     .parse(req.body);
-  const data = env.GEMINI_API_KEY
-    ? await outline(input)
-    : createCourse(input.topic, input.level, input.size);
+  let data;
+  if (env.GEMINI_API_KEY) {
+    const result = await requestOutline(() => outline(input));
+    if (result.error)
+      return res.status(result.status).json({ error: result.error });
+    data = result.data;
+  } else data = createCourse(input.topic, input.level, input.size);
   const course = { ...data, id: randomUUID() };
   await Course.create({ ...course, owner: req.owner });
   res.status(201).json(course);
@@ -128,6 +138,99 @@ app.use("/api/courses/:id", async (req, res, next) => {
   req.course = await Course.findOne({ id: req.params.id, owner: req.owner });
   if (!req.course) return res.sendStatus(404);
   next();
+});
+app.post("/api/courses/:id/learning", async (req, res) => {
+  const c = req.course,
+    a = c.learning || {},
+    flat = c.modules.flatMap((m) => m.lessons);
+  const index = z.number().int().min(0).lt(flat.length),
+    choice = z.number().int().min(0).max(3);
+  const input = z
+    .discriminatedUnion("type", [
+      z.object({
+        type: z.literal("quiz"),
+        index,
+        n: z.number().int().min(0).max(9),
+        pick: choice,
+      }),
+      z.object({ type: z.literal("prepare"), index: index.optional() }),
+      z.object({
+        type: z.literal("submit"),
+        index: index.optional(),
+        token: z.string().uuid(),
+        picks: z.array(choice).min(1).max(10),
+      }),
+    ])
+    .parse(req.body);
+  const i = input.index,
+    item = flat[i],
+    base = i === undefined;
+  const key = base ? "placement" : "practice" + i;
+  const patch = {},
+    filter = { _id: c._id, owner: req.owner };
+  if (input.type === "quiz") {
+    const q = item.quiz?.[input.n];
+    if (!q || input.pick >= q.options.length)
+      return res.status(400).json({ error: "Invalid quiz option." });
+    const id = "q" + i + "_" + input.n;
+    patch[id] = grade(q, input.pick, a[id]);
+  } else if (input.type === "prepare") {
+    if (a[key]) return res.json({ [key]: a[key] });
+    if (!base && !item.text)
+      return res.status(409).json({ error: "Open the lesson first." });
+    let questions;
+    try {
+      if (env.GEMINI_API_KEY) questions = await makeCheck(c, i);
+    } catch (e) {
+      console.warn("Learning check unavailable", e.name, e.providerStatus);
+    }
+    if (!questions) {
+      if (!base || !c.modules.every((m) => m.lessons[0].quiz?.length))
+        return res.status(503).json({
+          error:
+            "AI practice is busy. Try again shortly. Regular quizzes still update your path.",
+        });
+      questions = c.modules.map((m) => ({
+        ...m.lessons[0].quiz[0],
+        topic: m.lessons[0].title,
+      }));
+    }
+    patch[key] = { token: randomUUID(), questions };
+    filter["learning." + key] = { $exists: false };
+  } else {
+    const session = a[key];
+    if (!session || session.token !== input.token)
+      return res
+        .status(409)
+        .json({ error: "This check has changed. Reopen the course." });
+    if (
+      input.picks.length !== session.questions.length ||
+      session.questions.some((q, n) => input.picks[n] >= q.options.length)
+    )
+      return res.status(400).json({ error: "Answer every question." });
+    filter["learning." + key + ".token"] = session.token;
+    session.questions.forEach((q, n) => {
+      const id = base ? "base" + n : "review" + i;
+      patch[id] = {
+        ...grade(q, input.picks[n], a[id]),
+        question: q.question,
+        explanation: q.explanation,
+      };
+    });
+  }
+  const update = {
+    $set: Object.fromEntries(
+      Object.entries(patch).map(([k, v]) => ["learning." + k, v]),
+    ),
+  };
+  if (input.type === "submit") update.$unset = { ["learning." + key]: 1 };
+  const result = await Course.updateOne(filter, update);
+  if (!result.matchedCount)
+    return res.status(409).json({
+      error: "Learning progress changed in another tab. Refresh to continue.",
+    });
+  if (input.type === "submit") patch[key] = null;
+  res.json(patch);
 });
 app.post(
   "/api/courses/:id/tutor",
@@ -167,6 +270,7 @@ app.patch("/api/courses/:id", async (req, res) => {
   await req.course.updateOne({ $set: patch });
   res.json(patch);
 });
+const pendingGuides = new Map();
 app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
   const { m, l, action } = req.params,
     c = req.course;
@@ -175,9 +279,85 @@ app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
   if (!item) return res.sendStatus(404);
   if (action === "audio" && item.hinglish)
     return res.type("audio/wav").send(await speech(item.hinglish));
+  if (action === "guide") {
+    if (item.guide) return res.json(item.guide);
+    if (!item.text || !env.GEMINI_API_KEY)
+      return res
+        .status(409)
+        .json({ error: "Open a generated lesson with AI enabled first." });
+    const field = "modules." + m + ".lessons." + l + ".guide";
+    const key = JSON.stringify([String(c._id), m, l]);
+    if (!pendingGuides.has(key)) {
+      const task = visualGuide(item, c.level)
+        .then(async (guide) => {
+          await c.updateOne({ $set: { [field]: guide } });
+          return guide;
+        })
+        .finally(() => pendingGuides.delete(key));
+      pendingGuides.set(key, task);
+    }
+    try {
+      return res.json(await pendingGuides.get(key));
+    } catch (err) {
+      console.warn("Guide generation failed", err.providerStatus, err.name);
+      const limited = err.providerStatus === 429;
+      return res.status(limited ? 429 : 502).json({
+        error: limited
+          ? "AI usage limit reached. Try again later."
+          : err.providerStatus
+            ? "AI service returned HTTP " +
+              err.providerStatus +
+              ". Please retry."
+            : err.name === "ZodError"
+              ? "Incomplete guide at " +
+                err.issues[0].path.join(".") +
+                ". Please retry."
+              : err.name === "SyntaxError"
+                ? "The guide response was cut short. Please retry."
+                : err.name === "TimeoutError"
+                  ? "The illustration timed out. Please retry."
+                  : "The visual guide could not be prepared. Please try again.",
+      });
+    }
+  }
   if (action !== "generate") return res.sendStatus(404);
   if (item.text) return res.json(item);
-  const content = await enrich(c, m, l);
+  let content;
+  const started = Date.now();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      content = await enrich(c, m, l);
+      break;
+    } catch (err) {
+      const status = err.providerStatus;
+      const invalid =
+        err instanceof z.ZodError ||
+        err instanceof SyntaxError ||
+        err.message === "Empty generation";
+      const transient =
+        invalid ||
+        [500, 502, 503, 504].includes(status) ||
+        (err instanceof TypeError && err.message === "fetch failed");
+      console.warn("Lesson generation failed", {
+        attempt,
+        providerStatus: status,
+        type: err.name,
+      });
+      if (transient && attempt === 1 && Date.now() - started < 30000) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      const message =
+        status === 429
+          ? "AI generation has reached its usage limit. Please try again later."
+          : invalid
+            ? "The AI returned an incomplete lesson. Please retry."
+            : err.name === "TimeoutError"
+              ? "Lesson generation took too long. Please retry."
+              : "Could not generate this lesson. Please try again shortly.";
+      return res.status(status === 429 ? 429 : 502).json({ error: message });
+    }
+  }
   await c.updateOne({ $set: { ["modules." + m + ".lessons." + l]: content } });
   res.json(content);
 });
@@ -187,8 +367,6 @@ app.get("/{*path}", (_, res) =>
   res.sendFile(resolve("client/dist/index.html")),
 );
 app.use((err, req, res, next) => {
-  if (err instanceof GenerationError)
-    return res.status(err.status).json({ error: err.message });
   const status =
     err instanceof z.ZodError &&
     !err.issues.some((i) => ["modules", "quiz", "text"].includes(i.path[0]))
