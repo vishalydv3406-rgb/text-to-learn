@@ -1,6 +1,26 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Download, Check, ArrowRight, Volume2 } from "lucide-react";
+// Keep long generated paragraphs readable on screen and across PDF page breaks.
+function paragraphs(text) {
+  return text
+    .split(/\n+/)
+    .filter(Boolean)
+    .flatMap((line) => {
+      if (line.length < 680) return [line];
+      const blocks = [];
+      let block = "";
+      for (const sentence of line.split(/(?<=[.!?।])\s+/u)) {
+        if (block.length > 380) {
+          blocks.push(block);
+          block = "";
+        }
+        block += (block ? " " : "") + sentence;
+      }
+      return [...blocks, block];
+    })
+    .map((part, i) => <p key={i}>{part}</p>);
+}
 async function download(node, title) {
   const [{ default: capture }, { jsPDF }] = await Promise.all([
     import("html2canvas"),
@@ -16,7 +36,7 @@ async function download(node, title) {
       backgroundColor: "#ffffff",
     });
     const height = (canvas.height * 182) / canvas.width;
-    if (y + height > 283) {
+    if (y > 14 && y + height > 283) {
       doc.addPage();
       y = 14;
     }
@@ -137,16 +157,11 @@ export default function Lesson({ c, change, api, index, url, flat }) {
             <li key={i}>{x}</li>
           ))}
         </ul>
-        {item.text
-          .split("\n")
-          .filter(Boolean)
-          .map((x, i) => (
-            <p key={i}>{x}</p>
-          ))}
+        {paragraphs(item.text)}
         {item.code && <pre>{item.code}</pre>}
         <h3>Try it yourself</h3>
         <p>{item.exercise}</p>
-        {item.hinglish && <p>{item.hinglish}</p>}
+        {item.hinglish && paragraphs(item.hinglish)}
         <h3>Further study</h3>
         <p>Suggested reading and video topic — {item.query}</p>
         <div className="print">

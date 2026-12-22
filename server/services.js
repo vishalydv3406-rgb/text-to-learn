@@ -1,6 +1,40 @@
 import { z } from "zod";
+import { setTimeout as delay } from "node:timers/promises";
 const env = process.env;
+export class GenerationError extends Error {
+  constructor(status) {
+    super(
+      status === 429
+        ? "Gemini's request limit was reached. Please try again later."
+        : "Gemini couldn’t finish this request. Please try again.",
+    );
+    this.status = status === 429 ? 429 : 503;
+  }
+}
 async function gemini(prompt, audio = false, schema) {
+  const deadline = AbortSignal.timeout(90000);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await requestGemini(prompt, audio, schema, deadline);
+      return audio ? result : schema.parse(result);
+    } catch (err) {
+      const status = err.providerStatus;
+      const retryable =
+        [500, 502, 503, 504].includes(status) ||
+        err instanceof SyntaxError ||
+        err instanceof z.ZodError ||
+        err instanceof TypeError;
+      console.warn("Generation attempt failed", {
+        attempt: attempt + 1,
+        reason: status || err.name,
+      });
+      if (!retryable || attempt || deadline.aborted)
+        throw new GenerationError(status);
+      await delay(750);
+    }
+  }
+}
+async function requestGemini(prompt, audio, schema, deadline) {
   const model = audio
     ? env.TTS_MODEL || "gemini-2.5-flash-preview-tts"
     : env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -30,11 +64,22 @@ async function gemini(prompt, audio = false, schema) {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig,
       }),
-      signal: AbortSignal.timeout(90000),
+      signal: deadline,
     },
   );
-  if (!res.ok) throw Error("Generation failed");
-  const part = (await res.json()).candidates[0].content.parts.at(-1);
+  if (!res.ok)
+    throw Object.assign(new Error("Generation failed"), {
+      providerStatus: res.status,
+    });
+  const candidate = (await res.json()).candidates?.[0];
+  if (
+    !candidate ||
+    ["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"].includes(
+      candidate.finishReason,
+    )
+  )
+    throw new GenerationError();
+  const part = candidate.content.parts.at(-1);
   return audio
     ? Buffer.from(part.inlineData.data, "base64")
     : JSON.parse(part.text);

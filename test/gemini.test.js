@@ -33,6 +33,7 @@ test("Gemini preserves learner intent across outline and lesson requests", async
     },
     lesson,
     { ...lesson, quiz: [] },
+    lesson,
   ];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const body = JSON.parse(options.body);
@@ -47,6 +48,18 @@ test("Gemini preserves learner intent across outline and lesson requests", async
   });
   const course = await outline({ topic, level: "Beginner", size: 3 });
   assert.equal((await enrich(course, 0, 1)).title, "Lenses");
-  await assert.rejects(enrich(course, 0, 2), { name: "ZodError" });
-  assert.equal(requests.length, 3);
+  assert.equal((await enrich(course, 0, 2)).quiz.length, 4);
+  assert.equal(requests.length, 4);
+});
+test("Gemini retries a temporary outage once and stops on quota errors", async (t) => {
+  const statuses = [503, 503, 429];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("", { status: statuses.shift() }),
+  );
+  const course = { topic: "astronomy", level: "Beginner", size: 3 };
+  await assert.rejects(outline(course), { status: 503 });
+  await assert.rejects(outline(course), { status: 429 });
+  assert.equal(statuses.length, 0);
 });

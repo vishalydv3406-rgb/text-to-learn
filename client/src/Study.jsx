@@ -206,7 +206,7 @@ export function Study({ c, current, api, url, flat }) {
           </button>
         </div>
         <section hidden={tab !== "Flashcards"}>
-          <Cards flat={flat} />
+          <Cards key={flat.filter((l) => l.quiz).length} flat={flat} />
         </section>
         <section hidden={tab !== "Tutor"}>
           <div className="thread" aria-live="polite">

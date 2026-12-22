@@ -9,7 +9,14 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createCourse, samples } from "../shared/course.js";
-import { outline, enrich, speech, video, tutorAnswer } from "./services.js";
+import {
+  outline,
+  enrich,
+  speech,
+  video,
+  tutorAnswer,
+  GenerationError,
+} from "./services.js";
 import { respond, restricted } from "../shared/tutor.js";
 const env = process.env,
   app = express();
@@ -180,6 +187,8 @@ app.get("/{*path}", (_, res) =>
   res.sendFile(resolve("client/dist/index.html")),
 );
 app.use((err, req, res, next) => {
+  if (err instanceof GenerationError)
+    return res.status(err.status).json({ error: err.message });
   const status =
     err instanceof z.ZodError &&
     !err.issues.some((i) => ["modules", "quiz", "text"].includes(i.path[0]))
