@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Download, Check, ArrowRight, Volume2 } from "lucide-react";
+import capture from "html2canvas";
+import { jsPDF } from "jspdf";
+
 async function download(node, title) {
-  const [{ default: capture }, { jsPDF }] = await Promise.all([
-    import("html2canvas"),
-    import("jspdf"),
-  ]);
   const doc = new jsPDF();
   let y = 14;
   for (const element of [...node.children].flatMap((e) =>
