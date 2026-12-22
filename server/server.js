@@ -8,7 +8,8 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createCourse, samples } from "../shared/course.js";
-import { outline, enrich, speech, video } from "./services.js";
+import { outline, enrich, speech, video, tutorAnswer } from "./services.js";
+import { respond, restricted } from "../shared/tutor.js";
 const env = process.env,
   app = express();
 const secured = !!env.AUTH0_ISSUER;
@@ -63,7 +64,11 @@ if (secured)
   );
 app.use(
   "/api",
-  rateLimit({ windowMs: 60000, limit: 60 }),
+  rateLimit({
+    windowMs: 60000,
+    limit: 60,
+    keyGenerator: (req) => req.auth?.payload?.sub || "local",
+  }),
   async (req, res, next) => {
     req.owner = secured ? req.auth.payload.sub : "local";
     if (!req.owner) return res.sendStatus(401);
@@ -89,7 +94,12 @@ app.get("/api/courses", async (req, res) => {
 app.post("/api/courses", async (req, res) => {
   const input = z
     .object({
-      topic: z.string().trim().min(2).max(200),
+      topic: z
+        .string()
+        .trim()
+        .min(2)
+        .max(200)
+        .refine((s) => !restricted(s)),
       level: z.enum(["Beginner", "Intermediate", "Advanced"]),
       size: z.union([z.literal(0), z.literal(3)]),
     })
@@ -111,6 +121,27 @@ app.use("/api/courses/:id", async (req, res, next) => {
   if (!req.course) return res.sendStatus(404);
   next();
 });
+app.post(
+  "/api/courses/:id/tutor",
+  rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (req) => req.owner }),
+  async (req, res) => {
+    const { question, current } = z
+      .object({
+        question: z.string().trim().min(1).max(500),
+        current: z.number().int().min(0).max(29).optional(),
+      })
+      .strict()
+      .parse(req.body);
+    res.json(
+      await respond(
+        req.course,
+        question,
+        current,
+        env.GEMINI_API_KEY ? tutorAnswer : null,
+      ),
+    );
+  },
+);
 app.delete("/api/courses/:id", async (req, res) => {
   await req.course.deleteOne();
   res.json({ ok: true });

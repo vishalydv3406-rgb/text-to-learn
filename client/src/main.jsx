@@ -35,6 +35,8 @@ import {
 import { createCourse, samples } from "../../shared/course";
 import Scene from "./Scene";
 import Lesson from "./Lesson";
+import { Study, Trail } from "./Study";
+import { Moon, Sun } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
 const env = import.meta.env,
@@ -221,6 +223,7 @@ function App() {
   );
 }
 function Composer({ generate }) {
+  const [night, sky] = state(() => localStorage.getItem("ttl.sky") === "night");
   const [topic, input] = state(""),
     [level, setLevel] = state("Beginner"),
     [size, setSize] = state(0),
@@ -244,8 +247,19 @@ function Composer({ generate }) {
     "UI/UX design",
   ];
   return (
-    <section className="hero">
+    <section className={"hero " + (night ? "night" : "")}>
       <Scene uid="hero" />
+      <button
+        className="sky"
+        aria-label="Night landscape"
+        aria-pressed={night}
+        onClick={() => {
+          sky(!night);
+          localStorage.setItem("ttl.sky", night ? "day" : "night");
+        }}
+      >
+        {night ? <Sun /> : <Moon />}
+      </button>
       <div className="intro">
         <h1>
           What will you <em>learn</em> today?
@@ -456,6 +470,10 @@ function Reader({ courses, change, api }) {
         <ArrowLeft />
         {m ? c.title : "My courses"}
       </Link>
+      <Study
+        {...{ c, flat, url, api }}
+        current={m === undefined ? undefined : index}
+      />
       {m ? (
         <Lesson {...{ c, change, api, index, url, flat }} />
       ) : (
@@ -480,6 +498,7 @@ function Reader({ courses, change, api }) {
             {next < 0 ? "Review" : next ? "Continue" : "Start"} course{" "}
             <ArrowRight />
           </Link>
+          <Trail {...{ c, flat, url, next }} />
           {c.modules.map((mod, i) => (
             <section className="module" key={i}>
               <small>Module {i + 1}</small>
