@@ -161,11 +161,25 @@ export function Study({ c, current, api, url, flat }) {
     wait(true);
     input("");
     set((old) => [...old, { question }]);
+    const previous = chat.at(-1)?.sources?.[0];
+    const follow =
+      previous &&
+      /^(why|how so|what about|and |can you|give |show |explain (it|that|this)|tell me more)|\b(it|this|that|those|these|they)\b/i.test(
+        question,
+      );
+    const context = follow
+      ? "\nPrevious topic: " +
+        previous.title +
+        " (" +
+        chat.at(-2)?.question.slice(0, 100) +
+        ")"
+      : "";
+    const query = question + context.slice(0, 500 - question.length);
     try {
       const result = import.meta.env.VITE_DEMO
-        ? await respond(c, question, current)
+        ? await respond(c, query, current)
         : await api("courses/" + c.id + "/tutor", "POST", {
-            question,
+            question: query,
             current,
           });
       set((old) => [...old, result]);
@@ -212,8 +226,9 @@ export function Study({ c, current, api, url, flat }) {
           <div className="thread" aria-live="polite">
             <h2>Ask your tutor</h2>
             <p>
-              Search this course’s available lessons. Each question stands
-              alone. Leave out personal details.
+              Search {flat.filter((l) => l.text).length} available lessons and
+              their visual guides. Ask a follow-up or open a citation to check
+              the source.
             </p>
             {topic ? (
               <button
@@ -225,6 +240,11 @@ export function Study({ c, current, api, url, flat }) {
               </button>
             ) : (
               <p>Open a lesson to add material for the tutor.</p>
+            )}
+            {chat.length > 0 && !waiting && (
+              <button className="hint" onClick={() => set([])}>
+                Clear conversation
+              </button>
             )}
             {chat.map((m, i) =>
               m.question ? (

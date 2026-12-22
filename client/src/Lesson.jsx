@@ -1,3 +1,4 @@
+import VisualGuide from "./VisualGuide";
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Download, Check, ArrowRight, Volume2 } from "lucide-react";
@@ -8,7 +9,9 @@ async function download(node, title) {
   const doc = new jsPDF();
   let y = 14;
   for (const element of [...node.children].flatMap((e) =>
-    e.className === "print" ? [...e.children] : [e],
+    e.className === "print" || e.classList.contains("vg")
+      ? [...e.children]
+      : [e],
   )) {
     const canvas = await capture(element, {
       scale: 1.75,
@@ -122,6 +125,12 @@ export default function Lesson({ c, change, api, index, url, flat }) {
       </p>
     );
   const query = encodeURIComponent(item.query);
+  async function buildGuide() {
+    const guide = await api(path + "/guide", "POST");
+    const modules = structuredClone(c.modules);
+    modules[Math.floor(index / 3)].lessons[index % 3].guide = guide;
+    await change(c, { modules }, true);
+  }
   return (
     <>
       <div className="row heading">
@@ -138,6 +147,22 @@ export default function Lesson({ c, change, api, index, url, flat }) {
           Download PDF
         </button>
       </div>
+      {!item.guide && !import.meta.env.VITE_DEMO && (
+        <div className="module">
+          <b>Visual guide</b>
+          <p>
+            Add an illustration, a concept map, a decision flowchart and a
+            worked example to this lesson and its PDF.
+          </p>
+          <button
+            className="primary"
+            disabled={!!busy}
+            onClick={() => run("Drawing your visual guide…", buildGuide)}
+          >
+            Build visual guide
+          </button>
+        </div>
+      )}
       {busy || error ? <p role="status">{busy || error}</p> : null}
       <div ref={ref}>
         <h1>{item.title}</h1>
@@ -155,6 +180,7 @@ export default function Lesson({ c, change, api, index, url, flat }) {
             <p key={i}>{x}</p>
           ))}
         {item.code && <pre>{item.code}</pre>}
+        {item.guide && <VisualGuide guide={item.guide} />}
         <h3>Try it yourself</h3>
         <p>{item.exercise}</p>
         {item.hinglish && <p>{item.hinglish}</p>}
@@ -220,6 +246,7 @@ export default function Lesson({ c, change, api, index, url, flat }) {
       <div className="row filters">
         <button
           className="primary"
+          disabled={!!busy}
           onClick={() =>
             change(c, {
               done: done

@@ -9,7 +9,14 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createCourse, samples } from "../shared/course.js";
-import { outline, enrich, speech, video, tutorAnswer } from "./services.js";
+import {
+  visualGuide,
+  outline,
+  enrich,
+  speech,
+  video,
+  tutorAnswer,
+} from "./services.js";
 import { respond, restricted } from "../shared/tutor.js";
 const env = process.env,
   app = express();
@@ -50,13 +57,11 @@ app.use(express.json({ limit: "8kb" }));
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
 app.get("/api/health", (_, res) => {
   const ready = mongoose.connection.readyState === 1;
-  res
-    .status(ready ? 200 : 503)
-    .json({
-      ready,
-      generation: env.GEMINI_API_KEY ? "gemini" : "template",
-      revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
-    });
+  res.status(ready ? 200 : 503).json({
+    ready,
+    generation: env.GEMINI_API_KEY ? "gemini" : "template",
+    revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
+  });
 });
 if (secured)
   app.use(
@@ -164,6 +169,7 @@ app.patch("/api/courses/:id", async (req, res) => {
   await req.course.updateOne({ $set: patch });
   res.json(patch);
 });
+const pendingGuides = new Map();
 app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
   const { m, l, action } = req.params,
     c = req.course;
@@ -172,6 +178,37 @@ app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
   if (!item) return res.sendStatus(404);
   if (action === "audio" && item.hinglish)
     return res.type("audio/wav").send(await speech(item.hinglish));
+  if (action === "guide") {
+    if (item.guide) return res.json(item.guide);
+    if (!item.text || !env.GEMINI_API_KEY)
+      return res
+        .status(409)
+        .json({ error: "Open a generated lesson with AI enabled first." });
+    const field = "modules." + m + ".lessons." + l + ".guide";
+    const key = JSON.stringify([String(c._id), m, l]);
+    if (!pendingGuides.has(key)) {
+      const task = visualGuide(item, c.level)
+        .then(async (guide) => {
+          await c.updateOne({ $set: { [field]: guide } });
+          return guide;
+        })
+        .finally(() => pendingGuides.delete(key));
+      pendingGuides.set(key, task);
+    }
+    try {
+      return res.json(await pendingGuides.get(key));
+    } catch (err) {
+      console.warn("Guide generation failed", err.providerStatus, err.name);
+      const limited = err.providerStatus === 429;
+      return res
+        .status(limited ? 429 : 502)
+        .json({
+          error: limited
+            ? "AI usage limit reached. Try again later."
+            : "The visual guide could not be prepared. Please try again.",
+        });
+    }
+  }
   if (action !== "generate") return res.sendStatus(404);
   if (item.text) return res.json(item);
   let content;
