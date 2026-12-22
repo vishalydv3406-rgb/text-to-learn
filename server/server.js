@@ -170,7 +170,39 @@ app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
     return res.type("audio/wav").send(await speech(item.hinglish));
   if (action !== "generate") return res.sendStatus(404);
   if (item.text) return res.json(item);
-  const content = await enrich(c, m, l);
+  let content;
+  const started = Date.now();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      content = await enrich(c, m, l);
+      break;
+    } catch (err) {
+      const status = err.providerStatus;
+      const invalid = err instanceof z.ZodError || err instanceof SyntaxError;
+      const transient =
+        invalid ||
+        [500, 502, 503, 504].includes(status) ||
+        (err instanceof TypeError && err.message === "fetch failed");
+      console.warn("Lesson generation failed", {
+        attempt,
+        providerStatus: status,
+        type: err.name,
+      });
+      if (transient && attempt === 1 && Date.now() - started < 30000) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      const message =
+        status === 429
+          ? "AI generation has reached its usage limit. Please try again later."
+          : invalid
+            ? "The AI returned an incomplete lesson. Please retry."
+            : err.name === "TimeoutError"
+              ? "Lesson generation took too long. Please retry."
+              : "Could not generate this lesson. Please try again shortly.";
+      return res.status(status === 429 ? 429 : 502).json({ error: message });
+    }
+  }
   await c.updateOne({ $set: { ["modules." + m + ".lessons." + l]: content } });
   res.json(content);
 });
