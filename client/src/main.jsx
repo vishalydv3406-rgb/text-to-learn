@@ -1,3 +1,4 @@
+import { Quality } from "./Quality";
 import Studio from "./Studio";
 import Import from "./Import";
 import { roadmap } from "../../shared/adaptive";
@@ -183,6 +184,11 @@ function App() {
           {profile && (
             <div className="popup">
               <b>{name}</b>
+              {!demo && courses && (
+                <Link to="/quality" onClick={() => toggle(false)}>
+                  AI evaluation dashboard →
+                </Link>
+              )}
               <p>
                 {demo
                   ? "Template demo · Saved in this browser"
@@ -229,6 +235,12 @@ function App() {
         </main>
       ) : courses ? (
         <Routes>
+          {!demo && (
+            <Route
+              path="/quality"
+              element={<Quality api={api} courses={courses} />}
+            />
+          )}
           {["/", "/courses", "/saved"].map((x) => (
             <Route
               key={x}

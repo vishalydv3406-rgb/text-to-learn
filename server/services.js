@@ -1,4 +1,5 @@
-import { modelRequest, readStream } from "./router.js";
+import { review } from "./review.js";
+import { modelRequest, readStream, unpack } from "./router.js";
 import { retrieve } from "../shared/tutor.js";
 import { z } from "zod";
 const env = process.env;
@@ -41,8 +42,8 @@ export async function gemini(prompt, audio = false, schema, options = {}) {
     },
     { audio, stream: !!options.draft, task: options.task },
   );
-  if (options.draft) return readStream(res.body, options.draft);
-  const part = (await res.json()).candidates?.[0]?.content?.parts?.at(-1);
+  if (options.draft) return readStream(res.body, options.draft, res.finish);
+  const part = (await unpack(res)).candidates?.[0]?.content?.parts?.at(-1);
   if (!audio && !part?.text) throw Error("Empty generation");
   return audio
     ? Buffer.from(part.inlineData.data, "base64")
@@ -75,7 +76,9 @@ export async function tutorAnswer(question, sources, draft) {
   const started = Date.now();
   for (let attempt = 0; ; attempt++) {
     try {
-      return reply.parse(await gemini(prompt, false, reply, { draft }));
+      return reply.parse(
+        await gemini(prompt, false, reply, { draft, task: "tutor" }),
+      );
     } catch (err) {
       const temporary =
         [500, 502, 503, 504].includes(err.providerStatus) ||
@@ -136,6 +139,7 @@ export async function outline({ topic, level, size, sources = [] }) {
             : ""),
         false,
         schema,
+        { task: "outline" },
       ),
     ),
     level,
@@ -147,7 +151,7 @@ export async function outline({ topic, level, size, sources = [] }) {
 }
 export async function enrich(course, m, l) {
   const title = course.modules[m].lessons[l].title;
-  return {
+  const item = {
     title,
     ...lesson.parse(
       await gemini(
@@ -175,9 +179,11 @@ export async function enrich(course, m, l) {
           ]),
         false,
         lesson,
+        { task: "lesson" },
       ),
     ),
   };
+  return review(item, course.level, gemini);
 }
 export async function speech(text) {
   const data = await gemini("Read aloud in Hinglish: " + text, true);
@@ -278,6 +284,7 @@ export async function visualGuide(item, level) {
           data,
         false,
         structured ? guideSchema : null,
+        { task: "guide" },
       );
       for (const [key, name] of [
         ["steps", "Step"],

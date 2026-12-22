@@ -1,3 +1,4 @@
+import { Feedback } from "./Quality";
 import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -151,6 +152,7 @@ export function Study({ c, current, api, url, flat }) {
     [chat, set] = useState([]),
     [q, input] = useState(""),
     [waiting, wait] = useState(false);
+  const [engine, enginePick] = useState("gemini");
   const [draft, preview] = useState("");
   const topic =
     flat[current]?.title ||
@@ -175,7 +177,7 @@ export function Study({ c, current, api, url, flat }) {
       ? "\nPrevious topic: " +
         previous.title +
         " (" +
-        chat.at(-2)?.question.slice(0, 100) +
+        chat.at(-2)?.question?.slice(0, 90) +
         ")"
       : "";
     const query = question + context.slice(0, 500 - question.length);
@@ -187,6 +189,7 @@ export function Study({ c, current, api, url, flat }) {
             "POST",
             {
               question: query,
+              engine,
               current,
             },
             (event) => preview(event.draft || ""),
@@ -235,6 +238,30 @@ export function Study({ c, current, api, url, flat }) {
         <section hidden={tab !== "Tutor"}>
           <div className="thread" aria-live="polite">
             <h2>Ask your tutor</h2>
+            {!import.meta.env.VITE_DEMO && (
+              <label className="modelChoice">
+                Search engine
+                <select
+                  value={engine}
+                  disabled={waiting}
+                  onChange={(e) => {
+                    enginePick(e.target.value);
+                    set([]);
+                  }}
+                >
+                  <option value="gemini">Gemini · Hybrid search</option>
+                  <option value="hf">Hugging Face MiniLM + Gemini</option>
+                  <option value="local">MiniLM · Excerpts only</option>
+                </select>
+                <small>
+                  {engine === "local"
+                    ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
+                    : engine === "hf"
+                      ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
+                      : "Search by keyword and meaning."}
+                </small>
+              </label>
+            )}
             <p>
               Search {c.sources?.length || 0} documents and{" "}
               {flat.filter((l) => l.text).length} available lessons and their
@@ -268,6 +295,7 @@ export function Study({ c, current, api, url, flat }) {
                     {[m.mode, m.method].filter(Boolean).join(" · ")}
                   </small>
                   <p>{m.answer}</p>
+                  {m.trace && <Feedback trace={m.trace} api={api} />}
                   {m.sources?.map((s, j) => (
                     <details key={j}>
                       <summary>

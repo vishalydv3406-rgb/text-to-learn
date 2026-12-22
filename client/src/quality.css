@@ -1,0 +1,116 @@
+.observatory {
+  padding-block: 30px 90px;
+}
+.instrument {
+  margin: 20px 0 32px;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at top right, #287667, transparent 66%), #102e32;
+  color: white;
+  padding: clamp(18px, 4vw, 42px);
+}
+.instrument h1 {
+  font: normal clamp(30px, 4vw, 54px) Georgia;
+  margin: 16px 0 24px;
+}
+.instrument small {
+  letter-spacing: 2px;
+  color: #9ce5ce;
+}
+.instrument .row {
+  flex-wrap: wrap;
+}
+.instrument select,
+.instrument button,
+.judge select,
+.judge button {
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: white;
+  color: #173938;
+  border: 1px solid #b5d7c9;
+}
+.observatory section {
+  margin: 24px 0 35px;
+}
+.readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+}
+.readings article {
+  background: #f2f6ef;
+  border: 1px solid #d6e2d5;
+  padding: 18px 15px;
+  border-radius: 16px;
+  color: #183e37;
+}
+.readings strong {
+  display: block;
+  font-size: 24px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.observatory p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.checkReport {
+  padding: 16px 20px;
+  background: #e0f2e7;
+  color: #163637;
+  border-radius: 14px;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.checkReport.flag {
+  background: #fff1dd;
+  color: #643914;
+}
+.checkReport summary {
+  font-weight: bold;
+  cursor: pointer;
+}
+.checkReport article {
+  margin: 12px 0;
+}
+.checkReport blockquote {
+  margin: 8px 0;
+  padding-left: 12px;
+  border-left: 3px solid currentColor;
+}
+.checkReport a {
+  text-decoration: underline;
+}
+.judge {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.judge label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modelChoice {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  font-weight: 600;
+}
+.modelChoice select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #153938;
+}
+.study form.judge button {
+  border-radius: 12px;
+}
+.modelChoice small {
+  font-weight: 400;
+}

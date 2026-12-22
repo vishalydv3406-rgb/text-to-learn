@@ -1,3 +1,4 @@
+import { track } from "./quality.js";
 import { createHash } from "node:crypto";
 import { passages, retrieve, restricted } from "../shared/tutor.js";
 
@@ -23,6 +24,7 @@ async function vectors(inputs, scope) {
   const missing = inputs.map((_, i) => i).filter((i) => !found[i]);
   for (let p = 0; p < missing.length; p += 48) {
     const batch = missing.slice(p, p + 48);
+    const finish = track(model, "embedding");
     const r = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/" +
         model +
@@ -44,8 +46,12 @@ async function vectors(inputs, scope) {
         signal: AbortSignal.timeout(12000),
       },
     );
-    if (!r.ok) throw Error("Embeddings unavailable");
-    const { embeddings } = await r.json();
+    if (!r.ok) {
+      finish(null, true);
+      throw Error("Embeddings unavailable");
+    }
+    const { embeddings, usageMetadata } = await r.json();
+    finish(usageMetadata);
     batch.forEach((i, j) => {
       const v = embeddings[j].values;
       if (!v?.length) throw Error("Missing vector");
@@ -60,7 +66,9 @@ async function vectors(inputs, scope) {
 }
 export async function hybrid(course, q, current, embed = vectors) {
   const lexical = retrieve(course, q, current);
-  const all = passages(course);
+  const all = [
+    ...new Map(passages(course).map((d) => [d.passage, d])).values(),
+  ];
   if (!all.length || restricted(q))
     return { sources: [], method: "No evidence" };
   try {
@@ -98,6 +106,7 @@ export async function hybrid(course, q, current, embed = vectors) {
         ...result.filter((x) => !diverse.slice(0, 2).includes(x)),
       ].slice(0, 4),
       method: "BM25 + vectors",
+      vector: query,
     };
   } catch {
     return { sources: lexical, method: "Keyword fallback" };

@@ -2,6 +2,14 @@
 
 [Connect Gemini, Atlas, Auth0, Render and Vercel](SETUP.md) · Run `npm run setup` for local credential entry and `npm run check:env` for a format check.
 
+## Phase 1 · Reliability and evaluation
+
+Open the learner profile and select **AI evaluation dashboard**. The default view shows your own metrics by course. An administrator can enable the aggregate view by setting the server variable QUALITY_ADMIN_SUB to their exact Auth0 subject. This is disabled by default. The 30-day MongoDB event log stores identifiers, usage, timings, outcome counts and optional ratings, without question or answer text. The dashboard samples the latest 5,000 events. Cost is illustrative. Set EST_INPUT_PER_M, EST_OUTPUT_PER_M and EST_EMBED_PER_M to your USD rates per million tokens. Defaults of 0.25, 1.50 and 0.15 are example assumptions. Missing provider usage is excluded. Local inference has no external token charge. The keyword benchmark is a five-query regression fixture.
+
+- **New lessons** undergo a structured AI review before storage. Up to three sentence IDs are matched to quotations from a fixed reference catalog in server/review.js. The server checks quote containment. The AI judges entailment and may err. Limited subject coverage, unavailable pages or missing quotes leave material flagged. A lesson may receive one prose revision and recheck for readability, completeness or difficulty. Contradictions and inconsistencies are flagged for review. Previously saved lessons are unchanged.
+- **Tutor** offers Gemini retrieval, Hugging Face MiniLM retrieval with Gemini generation, and excerpts only. The last option uses server-side CPU inference with keyword fallback, without a Gemini call. Render warms up MiniLM after startup unless MINILM_WARMUP=false. The first use downloads the public quantized Xenova/all-MiniLM-L6-v2 model on the server. No Hugging Face key is required. CPU work is queued and bounded. Cold starts may fall back to keyword or Gemini retrieval. No course text is sent to Hugging Face.
+- **Budgeting** caps model outputs by task. SIMPLE_MODEL controls the lighter tutor and review route. Follow-ups carry a short topic and prior question. Repeated passages are removed. The process-local cache stores successful cited answers for 30 minutes within the same owner, course content, level, engine and lesson. Paraphrase hits require cosine similarity of at least 0.92 and compatible terms. Exact matches skip retrieval. Restarts clear the cache.
+
 ## Learning studio
 
 Open a course on the [full app](https://text-to-learn-gules.vercel.app) and expand Learning studio. The Pages demo includes the concept map, quiz analytics and JavaScript editor.

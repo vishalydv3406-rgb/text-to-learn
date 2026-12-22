@@ -150,6 +150,7 @@ export async function respond(course, question, current, generate, supplied) {
     sources: sources.slice(0, 2),
   };
   if (!generate) return extract;
+  let invalidCitation = false;
   try {
     const result = await generate(question, sources);
     if (!result.evidence.length) return none;
@@ -162,8 +163,10 @@ export async function respond(course, question, current, generate, supplied) {
         !doc ||
         quote.trim().length < 8 ||
         !normalize(doc.passage).includes(normalize(quote))
-      )
+      ) {
+        invalidCitation = true;
         throw Error();
+      }
       return { ...doc, passage: quote };
     });
     return {
@@ -172,6 +175,10 @@ export async function respond(course, question, current, generate, supplied) {
       sources: cited,
     };
   } catch {
-    return { ...extract, mode: "Tutor unavailable · Course search" };
+    return {
+      ...extract,
+      invalidCitation,
+      mode: "Tutor unavailable · Course search",
+    };
   }
 }

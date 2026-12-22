@@ -1,3 +1,4 @@
+import { Review } from "./Quality";
 import { Coaching } from "./Adaptive";
 import VisualGuide from "./VisualGuide";
 import React, { useState, useEffect, useRef } from "react";
@@ -212,6 +213,7 @@ export default function Lesson({ c, change, api, index, url, flat, learn }) {
       {busy || error ? <p role="status">{busy || error}</p> : null}
       <div ref={ref}>
         <h1>{item.title}</h1>
+        {item.review && <Review report={item.review} />}
         <b>{item.topics.join(" · ")}</b>
         <h3>Learning objectives</h3>
         <ul>

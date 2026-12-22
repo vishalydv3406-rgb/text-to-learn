@@ -1,3 +1,6 @@
+import { miniLM, hfState } from "./huggingface.js";
+import { dashboard, audit, scope, courseId, record } from "./quality.js";
+import { answerCache } from "./answers.js";
 import {
   studio,
   streamHeaders,
@@ -73,6 +76,7 @@ app.get("/api/health", (_, res) => {
   res.status(ready ? 200 : 503).json({
     ready,
     generation: env.GEMINI_API_KEY ? "gemini" : "template",
+    miniLM: hfState,
     revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
   });
 });
@@ -99,6 +103,8 @@ app.use(
   },
 );
 app.use("/api", express.json({ limit: "360kb" }));
+app.use("/api", audit);
+dashboard(app);
 app.get("/api/courses", async (req, res) => {
   const owner = req.owner;
   const user = await User.updateOne(
@@ -138,12 +144,10 @@ app.post("/api/courses", async (req, res) => {
     try {
       input.sources.push(await videoNotes(input.video));
     } catch {
-      return res
-        .status(422)
-        .json({
-          error:
-            "Could not read this public YouTube video. Upload its transcript as a text file instead.",
-        });
+      return res.status(422).json({
+        error:
+          "Could not read this public YouTube video. Upload its transcript as a text file instead.",
+      });
     }
   }
   if (input.sources.length && !env.GEMINI_API_KEY)
@@ -155,7 +159,7 @@ app.post("/api/courses", async (req, res) => {
       return res.status(result.status).json({ error: result.error });
     data = result.data;
   } else data = createCourse(input.topic, input.level, input.size);
-  const course = { ...data, sources: input.sources, id: randomUUID() };
+  const course = { ...data, sources: input.sources, id: courseId() };
   await Course.create({ ...course, owner: req.owner });
   res.status(201).json(course);
 });
@@ -167,6 +171,7 @@ app.get("/api/youtube", async (req, res) =>
 app.use("/api/courses/:id", async (req, res, next) => {
   req.course = await Course.findOne({ id: req.params.id, owner: req.owner });
   if (!req.course) return res.sendStatus(404);
+  scope(req.course.id);
   next();
 });
 studio(app);
@@ -267,17 +272,27 @@ app.post(
   "/api/courses/:id/tutor",
   rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (req) => req.owner }),
   async (req, res) => {
-    const { question, current } = z
+    const { question, current, engine } = z
       .object({
         question: z.string().trim().min(1).max(500),
+        engine: z.enum(["gemini", "hf", "local"]).default("gemini"),
         current: z.number().int().min(0).max(29).optional(),
       })
       .strict()
       .parse(req.body);
+    const start = Date.now(),
+      cache = answerCache(req.course, question, [current, engine]);
+    const exact = cache.get();
     const streaming = req.headers.accept === "application/x-ndjson";
-    const search = env.GEMINI_API_KEY
-      ? await hybrid(req.course, question, current)
-      : null;
+    let search;
+    if (!exact && engine !== "gemini") {
+      search = await hybrid(req.course, question, current, miniLM);
+      if (search.vector) search.method = "BM25 + Hugging Face MiniLM";
+      else if (engine === "hf" && env.GEMINI_API_KEY) search = null;
+    }
+    if (!exact && !search && env.GEMINI_API_KEY)
+      search = await hybrid(req.course, question, current);
+
     if (streaming) streamHeaders(res);
     const draft = streaming
       ? (text) => {
@@ -285,14 +300,33 @@ app.post(
             res.write(JSON.stringify({ draft: text }) + "\n");
         }
       : undefined;
-    const result = await respond(
-      req.course,
-      question,
-      current,
-      env.GEMINI_API_KEY ? (q, s) => tutorAnswer(q, s, draft) : null,
-      search?.sources,
-    );
-    if (search) result.method = search.method;
+    const cached = exact || cache.get(search?.vector);
+    const result = cached
+      ? { ...cached, method: "Cached answer" }
+      : await respond(
+          req.course,
+          question,
+          current,
+          engine !== "local" && env.GEMINI_API_KEY
+            ? (q, s) => tutorAnswer(q, s, draft)
+            : null,
+          search?.sources,
+        );
+    if (!cached && search) {
+      result.method = search.method;
+      cache.put(search.vector, result);
+    }
+    const trace = randomUUID();
+    const evaluated = result.mode.startsWith("Gemini");
+    await record({
+      kind: "tutor",
+      ms: Date.now() - start,
+      hit: !!cached,
+      trace,
+      quoted: evaluated ? true : result.invalidCitation ? false : undefined,
+      grounded: result.grounded,
+    });
+    result.trace = trace;
     if (streaming) return res.end(JSON.stringify({ result }) + "\n");
     res.json(result);
   },
@@ -428,5 +462,11 @@ app.use((err, req, res, next) => {
 app.listen(
   env.PORT || 5000,
   secured && env.LOCAL_ONLY !== "true" ? "0.0.0.0" : "127.0.0.1",
-  () => console.log("Text to Learn ready"),
+  () => {
+    console.log("Text to Learn ready");
+    if (env.RENDER_GIT_COMMIT && env.MINILM_WARMUP !== "false")
+      miniLM(["search readiness"], "health").catch(() =>
+        console.warn("MiniLM warmup deferred"),
+      );
+  },
 );
