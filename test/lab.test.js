@@ -125,3 +125,31 @@ test("Orchestration stops on a failed stage", async () => {
   );
   assert.equal(n, 3);
 });
+test("Learning objectives alone cannot link unrelated subjects", () => {
+  const a = c(),
+    b = c("B");
+  a.modules[0].lessons = [
+    { title: "Orion", objectives: ["Understand the role of stars in the sky"] },
+  ];
+  b.modules[0].lessons = [
+    {
+      title: "Plant cells",
+      objectives: ["Understand the role of cells in photosynthesis"],
+    },
+  ];
+  assert.deepEqual(links([a, b], a, 0), []);
+});
+test("Public file reader uses the contents endpoint if raw delivery fails", async (t) => {
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(url);
+    return urls.length === 1
+      ? new Response("", { status: 503 })
+      : new Response("export const a=1");
+  });
+  assert.equal(await publicFile("org/repo/src/main.js"), "export const a=1");
+  assert.deepEqual(urls, [
+    "https://raw.githubusercontent.com/org/repo/HEAD/src/main.js",
+    "https://api.github.com/repos/org/repo/contents/src/main.js",
+  ]);
+});

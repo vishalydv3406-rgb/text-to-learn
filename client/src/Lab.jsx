@@ -566,8 +566,9 @@ function Generator({
       )}
       {team && (
         <p>
-          Runs up to eight AI calls. Verification uses this lesson as evidence.
-          Keep this page open until the mentor finishes.
+          Runs eight AI roles with one retry for temporary errors. Verification
+          uses this lesson as evidence. Keep this page open until the mentor
+          finishes.
         </p>
       )}
       {!lesson.text && (
@@ -661,6 +662,7 @@ function Generator({
       ))}
       {result.chapters && (
         <Player
+          wait={wait}
           chapters={result.chapters}
           language={result.language || language}
           base={base}
@@ -739,11 +741,12 @@ function Sequence({ order, c }) {
     </ol>
   );
 }
-function Player({ chapters, language, api, base, run }) {
+function Player({ chapters, language, api, base, run, wait }) {
   const [url, set] = useState(""),
     [times, mark] = useState([]),
     [current, focus] = useState(0);
-  const player = useRef(null);
+  const player = useRef(null),
+    ready = useRef([]);
   useEffect(
     () => () => {
       if (url) URL.revokeObjectURL(url);
@@ -755,13 +758,18 @@ function Player({ chapters, language, api, base, run }) {
     const buffers = [],
       starts = [];
     let size = 0;
-    for (const chapter of chapters) {
-      const blob = await api(base + "/audio", "POST", {
-        text: chapter.body,
-        language,
-      });
-      const buffer = await blob.arrayBuffer();
-      if (buffer.byteLength <= 44) throw Error("No audio was returned.");
+    for (const [i, chapter] of chapters.entries()) {
+      wait("Recording chapter " + (i + 1) + " of " + chapters.length + "…");
+      if (!ready.current[i]) {
+        const blob = await api(base + "/audio", "POST", {
+          text: chapter.body,
+          language,
+        });
+        const buffer = await blob.arrayBuffer();
+        if (buffer.byteLength <= 44) throw Error("No audio was returned.");
+        ready.current[i] = buffer;
+      }
+      const buffer = ready.current[i];
       starts.push(size / 48000);
       size += buffer.byteLength - 44;
       buffers.push(buffer);

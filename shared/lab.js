@@ -88,7 +88,7 @@ export const lessonUrl = (id, i) =>
   "/lesson/" +
   (i % 3);
 const stop = new Set(
-  "the and for with into from how what your this are using introduction lesson understanding fundamentals basics learning through guide".split(
+  "the and for with into from how what your this are using introduction lesson understanding fundamentals basics learning through guide to of in as an by on at is its it their about you and or understand introduce identify apply define recognize explain describe compare distinguish demonstrate explore learn explain analyze different examples common use methods important role importance key concept concepts principles basic advanced first example these each practical foundation process simple real world essential core new main".split(
     " ",
   ),
 );
@@ -113,8 +113,19 @@ export function links(courses, c, i) {
       flat(x).map((l, n) => {
         const target = describe(l),
           common = words.filter((w) => target.includes(w));
+        const headings = terms(
+          source.title +
+            " " +
+            l.title +
+            " " +
+            (source.topics || []).join(" ") +
+            " " +
+            (l.topics || []).join(" "),
+        );
         const score =
-          common.length / Math.max(1, new Set([...target, ...words]).size);
+          common.length >= 2 || common.some((t) => headings.includes(t))
+            ? common.length / Math.max(1, new Set([...target, ...words]).size)
+            : 0;
         return {
           course: x.title,
           title: l.title,
@@ -135,7 +146,11 @@ export function links(courses, c, i) {
     .slice(0, 10);
 }
 export function library(courses, query) {
-  const words = terms(query);
+  const words = terms(query).length
+    ? terms(query)
+    : query.trim()
+      ? [query.toLowerCase().trim()]
+      : [];
   const all = courses.flatMap((c) =>
     [
       ...(c.lab?.notes || []).map((n) => ({ ...n, kind: "Note" })),

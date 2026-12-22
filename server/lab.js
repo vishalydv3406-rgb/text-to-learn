@@ -35,6 +35,22 @@ const guard =
 const limited = () =>
   rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (req) => req.owner });
 const active = new Set();
+async function structured(prompt, schema, options) {
+  const start = Date.now();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return schema.parse(await gemini(prompt, false, schema, options));
+    } catch (e) {
+      const recoverable =
+        e instanceof z.ZodError ||
+        e instanceof SyntaxError ||
+        e.message === "Empty generation" ||
+        [500, 502, 503, 504].includes(e.providerStatus);
+      if (!recoverable || attempt || Date.now() - start > 20000) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 750));
+    }
+  }
+}
 export function installLab(app, Course, User) {
   app.get("/api/lab/week", async (req, res) =>
     res.json({
@@ -111,11 +127,9 @@ export function installLab(app, Course, User) {
       projection: { lab: 1 },
     }).lean();
     if (!doc)
-      return res
-        .status(409)
-        .json({
-          error: "Course unavailable or note limit reached (40 per course).",
-        });
+      return res.status(409).json({
+        error: "Course unavailable or note limit reached (40 per course).",
+      });
     res.json(doc.lab || {});
   });
   app.post("/api/courses/:id/lab/audio", limited(), async (req, res) => {
@@ -130,11 +144,9 @@ export function installLab(app, Course, User) {
     try {
       res.type("audio/wav").send(await speech(text, language));
     } catch {
-      res
-        .status(503)
-        .json({
-          error: "Audio unavailable. Use the transcript or browser narration.",
-        });
+      res.status(503).json({
+        error: "Audio unavailable. Use the transcript or browser narration.",
+      });
     }
   });
   app.post("/api/courses/:id/lab", limited(), async (req, res) => {
@@ -145,12 +157,10 @@ export function installLab(app, Course, User) {
       items = flat(c),
       lesson = items[index];
     if (!lesson || [question, extra, history].some(restricted))
-      return res
-        .status(400)
-        .json({
-          error:
-            "Choose a lesson and remove any secrets or instructions to override rules.",
-        });
+      return res.status(400).json({
+        error:
+          "Choose a lesson and remove any secrets or instructions to override rules.",
+      });
     const fail = (error, status = 503) => res.status(status).json({ error });
     const context = {
       course: c.title,
@@ -182,19 +192,16 @@ export function installLab(app, Course, User) {
           if (res.destroyed) throw Error("Closed");
           send({ stage: role });
           const schema = z.object({ text: field });
-          const answer = schema.parse(
-            await gemini(
-              guard +
-                "Act as " +
-                role +
-                ". " +
-                task +
-                " Use at most 110 words. " +
-                JSON.stringify({ context, goal: question, prior }),
-              false,
-              schema,
-              { task: "assessment" },
-            ),
+          const answer = await structured(
+            guard +
+              "Act as " +
+              role +
+              ". " +
+              task +
+              " Use at most 110 words. " +
+              JSON.stringify({ context, goal: question, prior }),
+            schema,
+            { task: "assessment" },
           );
           send({ completed: { heading: role, body: answer.text } });
           return answer.text;
@@ -265,15 +272,12 @@ export function installLab(app, Course, User) {
     const data = { context, question, extra, history, level, records, code };
     if (mode === "project") data.milestones = c.lab?.milestones || [];
     try {
-      const result = schema.parse(
-        await gemini(
-          guard +
-            task +
-            " Use concise descriptive headings and specific actions. " +
-            JSON.stringify(data),
-          false,
-          schema,
-        ),
+      const result = await structured(
+        guard +
+          task +
+          " Use concise descriptive headings and specific actions. " +
+          JSON.stringify(data),
+        schema,
       );
       if (mode === "optimize" && !validOrder(result.order, items.length))
         delete result.order;

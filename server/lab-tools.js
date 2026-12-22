@@ -83,12 +83,34 @@ export function githubFile(path) {
   );
 }
 export async function publicFile(path) {
-  const r = await fetch(githubFile(path), {
-    headers: { Accept: "application/vnd.github.raw+json" },
-    redirect: "error",
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok || Number(r.headers.get("content-length")) > 100000)
+  const api = githubFile(path);
+  const [owner, project, ...rest] = path.split("/").map(encodeURIComponent);
+  const raw =
+    "https://raw.githubusercontent.com/" +
+    owner +
+    "/" +
+    project +
+    "/HEAD/" +
+    rest.join("/");
+  let r;
+  for (const url of [raw, api]) {
+    try {
+      r = await fetch(url, {
+        headers: {
+          "User-Agent": "TextToLearn-Lab",
+          Accept:
+            url === api ? "application/vnd.github.raw+json" : "text/plain",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(8500),
+      });
+      if (r.ok) break;
+      await r.body?.cancel();
+    } catch {
+      r = undefined;
+    }
+  }
+  if (!r?.ok || Number(r.headers.get("content-length")) > 100000)
     throw Error("Public file unavailable. Paste a short excerpt instead.");
   const reader = r.body.getReader(),
     decoder = new TextDecoder();
