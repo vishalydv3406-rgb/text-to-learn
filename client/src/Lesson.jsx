@@ -1,0 +1,229 @@
+import React, { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
+import { Download, Check, ArrowRight, Volume2 } from "lucide-react";
+async function download(node, title) {
+  const [{ default: capture }, { jsPDF }] = await Promise.all([
+    import("html2canvas"),
+    import("jspdf"),
+  ]);
+  const doc = new jsPDF();
+  let y = 14;
+  for (const element of [...node.children].flatMap((e) =>
+    e.className === "print" ? [...e.children] : [e],
+  )) {
+    const canvas = await capture(element, {
+      scale: 1.75,
+      backgroundColor: "#ffffff",
+    });
+    const height = (canvas.height * 182) / canvas.width;
+    if (y + height > 283) {
+      doc.addPage();
+      y = 14;
+    }
+    const width = height > 265 ? (182 * 265) / height : 182;
+    doc.addImage(
+      canvas.toDataURL("image/jpeg", 0.94),
+      "JPEG",
+      14,
+      y,
+      width,
+      Math.min(height, 265),
+    );
+    y += Math.min(height, 265) + 5;
+  }
+  doc.save(title + ".pdf");
+}
+function Quiz({ q, n }) {
+  const [pick, select] = useState(null);
+  return (
+    <section className="module">
+      <h3>
+        {n + 1}. {q.question}
+      </h3>
+      {q.options.map((o, i) => (
+        <button
+          key={i}
+          className={"line " + (pick === i ? "selected" : "")}
+          onClick={() => select(i)}
+        >
+          {o}
+        </button>
+      ))}
+      {pick !== null && (
+        <p role="status">
+          <b>{pick === q.answer ? "Correct!" : "Try again."}</b> {q.explanation}
+        </p>
+      )}
+    </section>
+  );
+}
+export default function Lesson({ c, change, api, index, url, flat }) {
+  const item = flat[index],
+    done = c.done.includes(index),
+    ref = useRef();
+  const [error, fail] = useState(""),
+    [video, setVideo] = useState(""),
+    [audio, setAudio] = useState(""),
+    [busy, setBusy] = useState("");
+  const path =
+    "courses/" + c.id + "/" + Math.floor(index / 3) + "/" + (index % 3);
+  useEffect(() => {
+    let active = true;
+    if (!item.text)
+      api(path + "/generate", "POST")
+        .then((data) => {
+          if (!active) return;
+          const modules = structuredClone(c.modules);
+          modules[Math.floor(index / 3)].lessons[index % 3] = data;
+          change(c, { modules }, true);
+        })
+        .catch((e) => fail(e.message));
+    else if (!import.meta.env.VITE_DEMO)
+      api("youtube?query=" + encodeURIComponent(item.query))
+        .then((r) => setVideo(r.id))
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [item.text]);
+  useEffect(
+    () => () => {
+      if (audio) URL.revokeObjectURL(audio);
+    },
+    [audio],
+  );
+  async function run(label, fn) {
+    setBusy(label);
+    fail("");
+    try {
+      await fn();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
+  if (!item.text)
+    return (
+      <p>
+        {error || "Preparing your lesson…"}{" "}
+        {error && <button onClick={() => location.reload()}>Retry</button>}
+      </p>
+    );
+  const query = encodeURIComponent(item.query);
+  return (
+    <>
+      <div className="row heading">
+        <small>
+          Lesson {index + 1} of {flat.length}
+        </small>
+        <button
+          disabled={!!busy}
+          onClick={() =>
+            run("Creating PDF…", () => download(ref.current, item.title))
+          }
+        >
+          <Download />
+          Download PDF
+        </button>
+      </div>
+      {busy || error ? <p role="status">{busy || error}</p> : null}
+      <div ref={ref}>
+        <h1>{item.title}</h1>
+        <b>{item.topics.join(" · ")}</b>
+        <h3>Learning objectives</h3>
+        <ul>
+          {item.objectives.map((x, i) => (
+            <li key={i}>{x}</li>
+          ))}
+        </ul>
+        {item.text
+          .split("\n")
+          .filter(Boolean)
+          .map((x, i) => (
+            <p key={i}>{x}</p>
+          ))}
+        {item.code && <pre>{item.code}</pre>}
+        <h3>Try it yourself</h3>
+        <p>{item.exercise}</p>
+        {item.hinglish && <p>{item.hinglish}</p>}
+        <h3>Further study</h3>
+        <p>Suggested reading and video topic — {item.query}</p>
+        <div className="print">
+          {item.quiz.map((q, i) => (
+            <section key={i}>
+              <b>{q.question}</b>
+              {q.options.map((x, j) => (
+                <p key={j}>
+                  {j + 1}. {x}
+                </p>
+              ))}
+              Answer {q.answer + 1} — {q.explanation}
+            </section>
+          ))}
+        </div>
+      </div>
+      <div className="row filters">
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href={"https://www.google.com/search?q=" + query + "+tutorial"}
+        >
+          Find readings ↗
+        </a>
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href={"https://www.youtube.com/results?search_query=" + query}
+        >
+          Search YouTube ↗
+        </a>
+        {item.hinglish && (
+          <button
+            disabled={!!busy}
+            onClick={() =>
+              run("Preparing audio…", async () =>
+                setAudio(
+                  URL.createObjectURL(await api(path + "/audio", "POST")),
+                ),
+              )
+            }
+          >
+            <Volume2 />
+            Listen in Hinglish
+          </button>
+        )}
+      </div>
+      {audio && <audio autoPlay controls src={audio} />}
+      {video && (
+        <iframe
+          title="Video lesson"
+          src={"https://www.youtube-nocookie.com/embed/" + video}
+          allowFullScreen
+        />
+      )}
+      <h2>Knowledge check</h2>
+      {item.quiz.map((q, n) => (
+        <Quiz key={n} {...{ q, n }} />
+      ))}
+      <div className="row filters">
+        <button
+          className="primary"
+          onClick={() =>
+            change(c, {
+              done: done
+                ? c.done.filter((n) => n !== index)
+                : [...c.done, index],
+            })
+          }
+        >
+          <Check />
+          {done ? "Completed · Undo" : "Mark complete"}
+        </button>
+        <Link to={index + 1 < flat.length ? url(index + 1) : "/course/" + c.id}>
+          {index + 1 < flat.length ? "Next lesson" : "Course overview"} →
+        </Link>
+      </div>
+    </>
+  );
+}
