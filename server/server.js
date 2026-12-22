@@ -1,3 +1,11 @@
+import {
+  studio,
+  streamHeaders,
+  materials,
+  videoNotes,
+  generateOnce,
+} from "./studio.js";
+import { hybrid } from "./retrieval.js";
 import { grade } from "../shared/adaptive.js";
 import { requestOutline } from "./course-outline.js";
 import "dotenv/config";
@@ -46,6 +54,7 @@ const schema = new mongoose.Schema(
     description: String,
     level: String,
     mode: String,
+    sources: [mongoose.Schema.Types.Mixed],
     tags: [String],
     modules: [mongoose.Schema.Types.Mixed],
     done: [Number],
@@ -57,7 +66,7 @@ const schema = new mongoose.Schema(
 schema.index({ owner: 1, id: 1 }, { unique: true });
 const Course = mongoose.model("Course", schema);
 const User = mongoose.model("User", { sub: { type: String, unique: true } });
-app.use(express.json({ limit: "8kb" }));
+
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
 app.get("/api/health", (_, res) => {
   const ready = mongoose.connection.readyState === 1;
@@ -89,6 +98,7 @@ app.use(
     next();
   },
 );
+app.use("/api", express.json({ limit: "360kb" }));
 app.get("/api/courses", async (req, res) => {
   const owner = req.owner;
   const user = await User.updateOne(
@@ -108,6 +118,8 @@ app.get("/api/courses", async (req, res) => {
 app.post("/api/courses", async (req, res) => {
   const input = z
     .object({
+      sources: materials.default([]),
+      video: z.string().max(500).optional(),
       topic: z
         .string()
         .trim()
@@ -118,6 +130,24 @@ app.post("/api/courses", async (req, res) => {
       size: z.union([z.literal(0), z.literal(3)]),
     })
     .parse(req.body);
+  if (input.video) {
+    if (input.sources.length >= 4)
+      return res
+        .status(400)
+        .json({ error: "Use up to three files with a video." });
+    try {
+      input.sources.push(await videoNotes(input.video));
+    } catch {
+      return res
+        .status(422)
+        .json({
+          error:
+            "Could not read this public YouTube video. Upload its transcript as a text file instead.",
+        });
+    }
+  }
+  if (input.sources.length && !env.GEMINI_API_KEY)
+    return res.status(409).json({ error: "Source courses require Gemini." });
   let data;
   if (env.GEMINI_API_KEY) {
     const result = await requestOutline(() => outline(input));
@@ -125,7 +155,7 @@ app.post("/api/courses", async (req, res) => {
       return res.status(result.status).json({ error: result.error });
     data = result.data;
   } else data = createCourse(input.topic, input.level, input.size);
-  const course = { ...data, id: randomUUID() };
+  const course = { ...data, sources: input.sources, id: randomUUID() };
   await Course.create({ ...course, owner: req.owner });
   res.status(201).json(course);
 });
@@ -139,6 +169,7 @@ app.use("/api/courses/:id", async (req, res, next) => {
   if (!req.course) return res.sendStatus(404);
   next();
 });
+studio(app);
 app.post("/api/courses/:id/learning", async (req, res) => {
   const c = req.course,
     a = c.learning || {},
@@ -243,14 +274,27 @@ app.post(
       })
       .strict()
       .parse(req.body);
-    res.json(
-      await respond(
-        req.course,
-        question,
-        current,
-        env.GEMINI_API_KEY ? tutorAnswer : null,
-      ),
+    const streaming = req.headers.accept === "application/x-ndjson";
+    const search = env.GEMINI_API_KEY
+      ? await hybrid(req.course, question, current)
+      : null;
+    if (streaming) streamHeaders(res);
+    const draft = streaming
+      ? (text) => {
+          if (!res.destroyed && !restricted(text) && !/https?:\/\//i.test(text))
+            res.write(JSON.stringify({ draft: text }) + "\n");
+        }
+      : undefined;
+    const result = await respond(
+      req.course,
+      question,
+      current,
+      env.GEMINI_API_KEY ? (q, s) => tutorAnswer(q, s, draft) : null,
+      search?.sources,
     );
+    if (search) result.method = search.method;
+    if (streaming) return res.end(JSON.stringify({ result }) + "\n");
+    res.json(result);
   },
 );
 app.delete("/api/courses/:id", async (req, res) => {
@@ -326,7 +370,7 @@ app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
   const started = Date.now();
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      content = await enrich(c, m, l);
+      content = await generateOnce(c, m, l);
       break;
     } catch (err) {
       const status = err.providerStatus;
@@ -358,7 +402,7 @@ app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
       return res.status(status === 429 ? 429 : 502).json({ error: message });
     }
   }
-  await c.updateOne({ $set: { ["modules." + m + ".lessons." + l]: content } });
+
   res.json(content);
 });
 app.use("/api", (_, res) => res.sendStatus(404));

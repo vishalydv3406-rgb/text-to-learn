@@ -1,0 +1,335 @@
+.imports {
+  margin: 0 4px 14px;
+  text-align: left;
+  color: #294e49;
+  font-size: 13px;
+}
+.imports summary,
+.studio > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  list-style: none;
+}
+.imports p,
+.intro .imports p {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.imports input,
+.studio input:not([type="range"]),
+.studio select,
+.studio textarea {
+  border: 1px solid #d5dfd8;
+  border-radius: 10px;
+  padding: 11px;
+  background: white;
+  max-width: 100%;
+  min-width: 0;
+}
+.imports input {
+  width: 100%;
+  margin: 6px 0;
+}
+.imports button {
+  word-break: break-all;
+  margin: 6px 0;
+}
+.studio {
+  border: 1px solid #d9e1d9;
+  border-radius: 20px;
+  background: white;
+  margin: 0 0 26px;
+  overflow: hidden;
+  line-height: 1.5;
+  color: #163c38;
+  font-size: 14px;
+}
+.studio > summary {
+  background: linear-gradient(112deg, #143633, #236057);
+  color: white;
+  font-weight: 750;
+  padding: 16px 20px;
+  font-size: 17px;
+}
+.studio > summary span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #cfebdb;
+}
+.studio > summary:after {
+  content: "+";
+  font-size: 20px;
+}
+.studio[open] > summary:after {
+  content: "−";
+}
+.studioNav,
+.studioPick {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 13px;
+  background: #f5f6ef;
+}
+.studioNav button {
+  border-radius: 9px;
+  font-size: 13px;
+  padding: 9px 11px;
+  gap: 6px;
+}
+.studioNav button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 6px #13453b22;
+  color: #b54419;
+}
+.studio .panel {
+  padding: 18px;
+}
+.studioPick {
+  padding: 0 0 14px;
+  background: none;
+  gap: 12px;
+}
+.studioPick button {
+  color: #af4219;
+}
+.studioPick select,
+.studio .row input {
+  flex: 1;
+}
+.studio .panel h3 {
+  margin: 10px 0;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.studio .panel small {
+  color: #49716b;
+}
+.studio .panel a {
+  color: #ae4016;
+  font-weight: 750;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: radial-gradient(ellipse at 30% 50%, #235c57, #102c32);
+  color: white;
+  align-items: center;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.orbits {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  isolation: isolate;
+  background: radial-gradient(#ffffff32 1px, transparent 1px) 0 0/27px 27px;
+}
+.orbits > svg:first-child:not(.scene, .brand svg) {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.orbits button,
+.sunIcon {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  justify-content: center;
+}
+.orbits button {
+  background: #24484d;
+  color: white;
+  border: 1px solid #92bab0;
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+.orbits .planet {
+  background: #bddec8;
+  color: #123834;
+  width: 35px;
+  height: 35px;
+}
+.orbits .doneNode {
+  background: #83c9b1;
+  color: #032b24;
+}
+.orbits button[aria-pressed="true"],
+.orbits button:hover {
+  background: #ffa068;
+  color: #202620;
+  box-shadow: 0 0 0 5px #ffaf6824;
+  border-color: #ffdebd;
+}
+.sunIcon {
+  color: #ffca91;
+}
+.mapInfo {
+  padding: 22px;
+}
+.studio .mapInfo small,
+.mapInfo .legend {
+  color: #c3dbd7;
+  font-size: 12px;
+}
+.studio .mapInfo a {
+  color: #ffbf8b;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mapInfo button {
+  display: inline-block;
+  border: 1px solid #ffffff50;
+  padding: 4px 8px;
+  border-radius: 8px;
+  margin: 2px;
+  font-size: 12px;
+}
+.studio .mapInfo h3 {
+  font: 26px/1.15 Georgia;
+}
+.studio h4 {
+  margin: 18px 0 6px;
+}
+.metrics {
+  display: flex;
+  gap: 10px;
+}
+.metrics div {
+  background: #f4f5ef;
+  padding: 14px;
+  border-radius: 12px;
+  flex: 1;
+  font-size: 12px;
+}
+.metrics strong {
+  display: block;
+  font: 28px Georgia;
+}
+.curve,
+.exercise aside {
+  margin: 16px 0;
+  background: #eaf6ee;
+  padding: 16px;
+  border-radius: 12px;
+}
+.curve svg:not(.scene, .brand svg) {
+  display: block;
+  width: 100%;
+  height: 140px;
+}
+.curve input {
+  width: 100%;
+  accent-color: #12564b;
+}
+.statRow,
+.option {
+  width: 100%;
+  border-top: 1px solid #ddd;
+  text-align: left;
+  padding: 14px 0;
+}
+.statRow span {
+  flex: 1;
+}
+.studio textarea {
+  width: 100%;
+  height: 130px;
+  margin: 12px 0;
+  resize: vertical;
+}
+.studio .editor {
+  background: #102f32;
+  border-radius: 16px;
+  color: white;
+  padding: 18px;
+}
+.studio .editor button {
+  margin-left: auto;
+  color: #ffbb82;
+}
+.studio .editor textarea {
+  background: #18393f;
+  color: #c8fadc;
+  font:
+    15px/1.6 Consolas,
+    monospace;
+  height: 235px;
+  border: none;
+  tab-size: 2;
+}
+.studio .editor small {
+  color: #bed7d0;
+}
+.editor pre,
+.posts,
+.sourceText {
+  max-height: 300px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.studio .row {
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.posts p {
+  padding: 10px;
+  background: #eff5ec;
+  border-radius: 10px;
+}
+.studio summary {
+  cursor: pointer;
+}
+.score {
+  display: block;
+  margin: 15px 0;
+  color: #b74820;
+}
+@media (max-width: 640px) {
+  .atlas {
+    grid-template-columns: 1fr;
+  }
+  .orbits {
+    max-width: 370px;
+    margin: auto;
+  }
+  .mapInfo {
+    padding-top: 0;
+  }
+  .studio > summary span {
+    display: none;
+  }
+  .studio > summary:after {
+    margin-left: auto;
+  }
+  .studioNav {
+    padding: 8px;
+  }
+  .studioNav button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .studio .panel {
+    padding: 11px;
+  }
+  .studioPick select {
+    flex-basis: 100%;
+  }
+  .metrics div {
+    padding: 8px;
+  }
+  .orbits button {
+    width: 26px;
+    height: 26px;
+  }
+  .studio .editor textarea {
+    font-size: 13px;
+  }
+}

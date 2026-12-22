@@ -2,11 +2,22 @@
 
 [Connect Gemini, Atlas, Auth0, Render and Vercel](SETUP.md) · Run `npm run setup` for local credential entry and `npm run check:env` for a format check.
 
+## Learning studio
+
+Open a course on the [full app](https://text-to-learn-gules.vercel.app) and expand Learning studio. The Pages demo includes the concept map, quiz analytics and JavaScript editor.
+
+- **Sources** accepts up to four references including one public YouTube video. The browser extracts selectable text from PDF, Markdown or TXT files up to 10 MB each. The server asks Gemini for video notes. If a video is unavailable, upload a transcript. Each source is capped at 18,000 characters. Extracted text and notes are stored with the private course and sent to Gemini. Avoid confidential material.
+- **Concept map** links modules to lessons and draws additional connections from shared title and topic terms. Select a node to explore related lessons. **Prepare lesson** starts generation in the background. Concurrent opens share the same job. Completed lessons persist in MongoDB. In-flight work is local to one server and can be retried after a restart.
+- **Teach-back**, **Viva** and **Simulation** offer three rounds of written explanation, adaptive examination or scenario decisions. The latest score and suggested misconception correction per mode and lesson are saved. AI assessments and scenario consequences can be inaccurate.
+- **Analytics** shows completion, quiz accuracy, review priorities and a 14-day interactive recall forecast. This heuristic uses elapsed time, mistakes and successful reviews. The forecast estimates recall and is not a validated measurement.
+- **Code** runs JavaScript in a QuickJS WebAssembly worker with a 16 MB runtime limit and an interrupt timer. Use console.log for output. The guest has no browser or network bindings.
+- **Study room** shares the last 50 board notes with signed-in participants holding the room code. Rooms support 12 live connections on one server and expire after an hour or a restart. Courses, files and quiz records remain separate.
+
 ## Interactive study tools
 
 Use the moon button to switch the landscape, select a numbered stop to preview a lesson, and open Flashcards to retry missed cards during a session. Ask tutor searches only the selected course's available material. The Pages edition returns excerpts directly.
 
-With Gemini configured, the server ranks passages by term rarity, title matches and lesson context. It sends up to four passages and one question to Gemini, then checks returned quotes against the corresponding passages. A missing match leads to abstention. Invalid citations or a provider error fall back to excerpts. Each question stands alone. Answers can still be wrong. Exact quote checks don't prove a conclusion follows from the evidence.
+With Gemini configured, the tutor combines BM25 keyword rankings with cosine similarity over Gemini embeddings of documents and lesson passages. A bounded per-process cache reuses document vectors. If embedding calls fail, keyword retrieval still works. Tutor drafts stream before final citation checks. It sends up to four passages and one question to Gemini, then checks returned quotes against the corresponding passages. A missing match leads to abstention. Invalid citations or a provider error fall back to excerpts. Follow-up questions can include the previous topic. Answers can still be wrong. Exact quote checks don't prove a conclusion follows from the evidence.
 
 The API scopes queries by authenticated owner, limits tutor requests per owner and screens common prompt injection and credential patterns. Pattern matching is incomplete. Avoid sending sensitive data. Run `npm run evals` for deterministic retrieval, abstention and guardrail tests with simulated generation. These checks do not measure live model quality.
 
@@ -41,7 +52,7 @@ Open [127.0.0.1 on port 5000](http://127.0.0.1:5000). For development, keep Expr
 
 Copy .env.example to .env to override defaults. Restart the server after edits and rebuild when changing VITE variables. Only VITE variables are public. Never put API keys or database credentials in them.
 
-- GEMINI_API_KEY enables new AI outlines and generates lessons when opened. GEMINI_MODEL and TTS_MODEL override the defaults in server/services.js. The provider receives prompts and lesson context. Hinglish audio is requested only when the learner clicks Listen on an AI lesson. Model availability, quotas and charges depend on the provider.
+- GEMINI_API_KEY enables new AI outlines and generates lessons when opened. GEMINI_MODEL, ASSESSMENT_MODEL, GEMINI_FALLBACK_MODEL, TTS_MODEL and EMBEDDING_MODEL override defaults in server/router.js and server/retrieval.js. Text requests can switch models on transient failures or model unavailability. Quota responses stop the request. The provider receives prompts and lesson context. Hinglish audio is requested only when the learner clicks Listen on an AI lesson. Model availability, quotas and charges depend on the provider.
 - YOUTUBE_API_KEY enables server-side video searches. Without a result the reader still offers search links. Opening external resources shares the query with the destination.
 - For local experiments with credentials, keep LOCAL_ONLY=true. The unauthenticated workspace is shared by anyone who can access the process. Do not expose it through a tunnel or reverse proxy.
 - For personal accounts configure an Auth0 single-page app and an RS256 API. Use the frontend origin for callback, logout and web origins. Set AUTH0_ISSUER to the HTTPS tenant URL with trailing slash, AUTH0_AUDIENCE to the API identifier, VITE_AUTH0_DOMAIN to the bare domain, VITE_AUTH0_CLIENT_ID to the SPA client ID and VITE_AUTH0_AUDIENCE to the same identifier. Use the same origin consistently during development.

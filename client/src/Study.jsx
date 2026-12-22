@@ -151,7 +151,11 @@ export function Study({ c, current, api, url, flat }) {
     [chat, set] = useState([]),
     [q, input] = useState(""),
     [waiting, wait] = useState(false);
-  const topic = flat[current]?.title || flat.find((l) => l.text)?.title;
+  const [draft, preview] = useState("");
+  const topic =
+    flat[current]?.title ||
+    flat.find((l) => l.text)?.title ||
+    c.sources?.[0]?.name;
   function open(t) {
     choose(t);
     dialog.current.showModal();
@@ -178,10 +182,15 @@ export function Study({ c, current, api, url, flat }) {
     try {
       const result = import.meta.env.VITE_DEMO
         ? await respond(c, query, current)
-        : await api("courses/" + c.id + "/tutor", "POST", {
-            question: query,
-            current,
-          });
+        : await api(
+            "courses/" + c.id + "/tutor",
+            "POST",
+            {
+              question: query,
+              current,
+            },
+            (event) => preview(event.draft || ""),
+          );
       set((old) => [...old, result]);
     } catch {
       set((old) => [
@@ -189,12 +198,13 @@ export function Study({ c, current, api, url, flat }) {
         { answer: "The tutor could not connect. Wait a minute and try again." },
       ]);
     } finally {
+      preview("");
       wait(false);
     }
   }
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
-  }, [chat, tab]);
+  }, [chat, tab, draft]);
   return (
     <>
       <div className="toolbox">
@@ -226,9 +236,10 @@ export function Study({ c, current, api, url, flat }) {
           <div className="thread" aria-live="polite">
             <h2>Ask your tutor</h2>
             <p>
-              Search {flat.filter((l) => l.text).length} available lessons and
-              their visual guides. Ask a follow-up or open a citation to check
-              the source.
+              Search {c.sources?.length || 0} documents and{" "}
+              {flat.filter((l) => l.text).length} available lessons and their
+              visual guides. Ask a follow-up or open a citation to check the
+              source.
             </p>
             {topic ? (
               <button
@@ -253,7 +264,9 @@ export function Study({ c, current, api, url, flat }) {
                 </div>
               ) : (
                 <div className="answer" key={i}>
-                  <small>{m.mode}</small>
+                  <small>
+                    {[m.mode, m.method].filter(Boolean).join(" · ")}
+                  </small>
                   <p>{m.answer}</p>
                   {m.sources?.map((s, j) => (
                     <details key={j}>
@@ -261,18 +274,24 @@ export function Study({ c, current, api, url, flat }) {
                         Source {j + 1} · {s.title}
                       </summary>
                       <blockquote>{s.passage}</blockquote>
-                      <Link
-                        to={url(s.index)}
-                        onClick={() => dialog.current.close()}
-                      >
-                        Open lesson ↗
-                      </Link>
+                      {s.index < 0 ? (
+                        <small>Course library · Source {-s.index}</small>
+                      ) : (
+                        <Link
+                          to={url(s.index)}
+                          onClick={() => dialog.current.close()}
+                        >
+                          Open lesson ↗
+                        </Link>
+                      )}
                     </details>
                   ))}
                 </div>
               ),
             )}
-            {waiting && <p>Checking the course…</p>}
+            {waiting && (
+              <p>{draft ? "Draft · " + draft : "Checking the course…"}</p>
+            )}
             <div ref={end} />
           </div>
           <form

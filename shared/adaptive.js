@@ -41,7 +41,7 @@ export function roadmap(c, now = Date.now()) {
             "You corrected an earlier mistake. Try a different question to check your understanding.";
         } else {
           const at = Math.max(review?.at || 0, ...answers.map((x) => x.at));
-          const due = at + (review?.correct ? 7 : 2) * 86400000;
+          const due = retention(c, index, now).due;
           if (now >= due) {
             state = "Due";
             rank = 1;
@@ -88,11 +88,37 @@ export function grade(question, pick, previous, now = Date.now()) {
     throw RangeError("Invalid option");
   const correct = pick === question.answer;
   return {
+    attempts: (previous?.attempts || 0) + 1,
+    successes: (previous?.successes || 0) + Number(correct),
     pick,
     correct,
     at: now,
     missed: !correct || !!previous?.missed,
     lastMiss: correct ? previous?.lastMiss || 0 : now,
     topic: question.topic || question.question,
+  };
+}
+export function retention(c, index, now = Date.now()) {
+  const a = c.learning || {},
+    review = a["review" + index];
+  const rows = Object.entries(a)
+    .filter(([k]) => k.startsWith("q" + index + "_"))
+    .map(([, v]) => v);
+  if (review) rows.push(review);
+  if (!rows.length) return null;
+  const at = Math.max(...rows.map((r) => r.at));
+  const misses = rows.filter((r) => r.missed).length;
+  const interval = Math.min(
+    60,
+    ((review?.correct ? 7 : 2) *
+      Math.pow(1.7, Math.max(0, (review?.successes || 0) - 1))) /
+      (1 + misses * 0.35 + rows.filter((r) => !r.correct).length),
+  );
+  const span = interval * 86400000;
+  return {
+    at,
+    interval,
+    due: at + span,
+    recall: Math.pow(0.8, Math.max(0, now - at) / span),
   };
 }

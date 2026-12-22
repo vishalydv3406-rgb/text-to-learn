@@ -1,3 +1,5 @@
+import Studio from "./Studio";
+import Import from "./Import";
 import { roadmap } from "../../shared/adaptive";
 import React, { useState as state, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -55,20 +57,42 @@ function App() {
   const [courses, set] = state(null),
     [error, fail] = state(""),
     [profile, toggle] = state(false);
-  async function api(path, method = "GET", data) {
+  async function api(path, method = "GET", data, stream, signal) {
     const headers = { "Content-Type": "application/json" };
+    if (stream) headers.Accept = "application/x-ndjson";
     if (domain)
       headers.Authorization = "Bearer " + (await auth.getAccessTokenSilently());
     const res = await fetch((env.VITE_API_URL || "") + "/api/" + path, {
       method,
       headers,
       body: JSON.stringify(data),
+      signal,
     });
     if (!res.ok)
       throw Error(
         (await res.json().catch(() => ({}))).error ||
           "Unable to complete request. Please retry.",
       );
+    if (stream && res.headers.get("content-type")?.includes("x-ndjson")) {
+      let buf = "",
+        result;
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      while (true) {
+        const { value: chunk, done } = await reader.read();
+        if (done) break;
+        buf += chunk;
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line);
+          if (event.result) result = event.result;
+          else stream(event);
+        }
+      }
+      if (path.endsWith("/tutor") && !result) throw Error("Stream interrupted");
+      return result;
+    }
     return path.endsWith("/audio") ? res.blob() : res.json();
   }
   function store(next) {
@@ -235,6 +259,9 @@ function App() {
   );
 }
 function Composer({ generate }) {
+  const [sources, setSources] = state([]),
+    [video, setVideo] = state(""),
+    [reading, setReading] = state(false);
   const [night, sky] = state(() => localStorage.getItem("ttl.sky") === "night");
   const [topic, input] = state(""),
     [level, setLevel] = state("Beginner"),
@@ -243,10 +270,18 @@ function Composer({ generate }) {
     [err, fail] = state("");
   async function submit(e) {
     e.preventDefault();
-    if (topic.trim().length < 2) return fail("Enter at least two characters.");
+    if (busy || reading) return;
+    if (!sources.length && !video && topic.trim().length < 2)
+      return fail("Enter at least two characters.");
     wait(true);
     try {
-      await generate({ topic: topic.trim(), level, size });
+      await generate({
+        topic: topic.trim() || "Teach the key ideas in my sources",
+        level,
+        size,
+        sources,
+        video,
+      });
     } catch (e) {
       fail(e.message);
       wait(false);
@@ -294,6 +329,11 @@ function Composer({ generate }) {
               if (e.key === "Enter" && !e.shiftKey) submit(e);
             }}
           />
+          {!demo && (
+            <Import
+              {...{ sources, setSources, video, setVideo, reading, setReading }}
+            />
+          )}
           <div className="row controls">
             <label>
               <Signal />
@@ -319,7 +359,7 @@ function Composer({ generate }) {
               </select>
               <ChevronDown />
             </label>
-            <button disabled={busy} className="primary">
+            <button disabled={busy || reading} className="primary">
               {busy ? <LoaderCircle className="spin" /> : <Sparkles />}
               {busy ? "Generating…" : "Generate course"}
             </button>
@@ -492,7 +532,14 @@ function Reader({ courses, change, api, learn }) {
         current={m === undefined ? undefined : index}
       />
       {m ? (
-        <Lesson {...{ c, change, api, index, url, flat, learn }} />
+        <>
+          <Studio
+            key={c.id + ":" + index}
+            {...{ c, api, change, flat, url }}
+            current={index}
+          />
+          <Lesson {...{ c, change, api, index, url, flat, learn }} />
+        </>
       ) : (
         <>
           <div className="row heading">
@@ -518,6 +565,7 @@ function Reader({ courses, change, api, learn }) {
                 " course"}{" "}
             <ArrowRight />
           </Link>
+          <Studio key={c.id} {...{ c, api, change, flat, url }} />
           {learn && <Roadmap {...{ c, url, learn }} />}
           <Trail key={next} {...{ c, flat, url, next }} />
           {c.modules.map((mod, i) => (

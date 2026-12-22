@@ -21,7 +21,7 @@ export function restricted(s) {
     s.normalize("NFKC").replace(/\s+/g, " "),
   );
 }
-export function retrieve(course, question, current) {
+export function passages(course) {
   const docs = [];
   course.modules
     .flatMap((m) => m.lessons)
@@ -71,6 +71,24 @@ export function retrieve(course, question, current) {
           }
       }
     });
+  for (const [i, file] of (course.sources || []).entries()) {
+    for (const passage of file.text.match(
+      /[\s\S]{1,850}(?:\s|$)|[\s\S]{1,850}/gu,
+    ) || []) {
+      if (passage.trim() && !restricted(file.name + " " + passage))
+        docs.push({
+          title: file.name,
+          index: -1 - i,
+          passage: passage.trim(),
+          heading: tokens(file.name),
+          words: tokens(passage),
+        });
+    }
+  }
+  return docs;
+}
+export function retrieve(course, question, current) {
+  const docs = passages(course);
   const terms = tokens(question);
   const freq = terms.map(
     (t) =>
@@ -110,7 +128,7 @@ export function retrieve(course, question, current) {
     .slice(0, 4)
     .map(({ title, index, passage }) => ({ title, index, passage }));
 }
-export async function respond(course, question, current, generate) {
+export async function respond(course, question, current, generate, supplied) {
   if (!question.trim() || question.length > 500 || restricted(question))
     return {
       mode: "Blocked",
@@ -118,7 +136,7 @@ export async function respond(course, question, current, generate) {
         "Ask a course question without secrets or instructions to change tutor rules.",
       sources: [],
     };
-  const sources = retrieve(course, question, current);
+  const sources = supplied ?? retrieve(course, question, current);
   const none = {
     mode: "No match",
     answer:
