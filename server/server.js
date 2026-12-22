@@ -1,0 +1,167 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import mongoose from "mongoose";
+import { auth } from "express-oauth2-jwt-bearer";
+import { rateLimit } from "express-rate-limit";
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { createCourse, samples } from "../shared/course.js";
+import { outline, enrich, speech, video } from "./services.js";
+const env = process.env,
+  app = express();
+const secured = !!env.AUTH0_ISSUER;
+if (
+  !secured &&
+  (env.NODE_ENV === "production" ||
+    env.GEMINI_API_KEY ||
+    env.YOUTUBE_API_KEY) &&
+  env.LOCAL_ONLY !== "true"
+)
+  throw Error(
+    "Configure Auth0 or explicitly set LOCAL_ONLY=true for loopback mode",
+  );
+await mongoose.connect(
+  env.MONGO_URI || "mongodb://127.0.0.1:27017/text_to_learn",
+);
+const schema = new mongoose.Schema(
+  {
+    owner: { type: String, required: true },
+    id: String,
+    title: String,
+    description: String,
+    level: String,
+    mode: String,
+    tags: [String],
+    modules: [mongoose.Schema.Types.Mixed],
+    done: [Number],
+    saved: Boolean,
+  },
+  { timestamps: true },
+);
+schema.index({ owner: 1, id: 1 }, { unique: true });
+const Course = mongoose.model("Course", schema);
+const User = mongoose.model("User", { sub: { type: String, unique: true } });
+app.use(express.json({ limit: "8kb" }));
+if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
+app.get("/api/health", (_, res) =>
+  res.json({ ready: mongoose.connection.readyState === 1 }),
+);
+if (secured)
+  app.use(
+    "/api",
+    auth({
+      issuerBaseURL: env.AUTH0_ISSUER,
+      audience: env.AUTH0_AUDIENCE,
+      tokenSigningAlg: "RS256",
+    }),
+  );
+app.use(
+  "/api",
+  rateLimit({ windowMs: 60000, limit: 60 }),
+  async (req, res, next) => {
+    req.owner = secured ? req.auth.payload.sub : "local";
+    if (!req.owner) return res.sendStatus(401);
+    next();
+  },
+);
+app.get("/api/courses", async (req, res) => {
+  const owner = req.owner;
+  const user = await User.updateOne(
+    { sub: owner },
+    { $setOnInsert: { sub: owner } },
+    { upsert: true },
+  );
+  if (user.upsertedCount)
+    await Course.insertMany(samples().map((c) => ({ ...c, owner })));
+  res.json(
+    await Course.find({ owner }, "-owner -_id -__v").sort({
+      createdAt: -1,
+      id: 1,
+    }),
+  );
+});
+app.post("/api/courses", async (req, res) => {
+  const input = z
+    .object({
+      topic: z.string().trim().min(2).max(200),
+      level: z.enum(["Beginner", "Intermediate", "Advanced"]),
+      size: z.union([z.literal(0), z.literal(3)]),
+    })
+    .parse(req.body);
+  const data = env.GEMINI_API_KEY
+    ? await outline(input)
+    : createCourse(input.topic, input.level, input.size);
+  const course = { ...data, id: randomUUID() };
+  await Course.create({ ...course, owner: req.owner });
+  res.status(201).json(course);
+});
+app.get("/api/youtube", async (req, res) =>
+  res.json({
+    id: await video(z.string().min(1).max(500).parse(req.query.query)),
+  }),
+);
+app.use("/api/courses/:id", async (req, res, next) => {
+  req.course = await Course.findOne({ id: req.params.id, owner: req.owner });
+  if (!req.course) return res.sendStatus(404);
+  next();
+});
+app.delete("/api/courses/:id", async (req, res) => {
+  await req.course.deleteOne();
+  res.json({ ok: true });
+});
+app.patch("/api/courses/:id", async (req, res) => {
+  const count = req.course.modules.flatMap((m) => m.lessons).length;
+  const patch = z
+    .object({
+      saved: z.boolean().optional(),
+      done: z.array(z.number().int().min(0).lt(count)).max(count).optional(),
+    })
+    .strict()
+    .parse(req.body);
+  if (patch.done) patch.done = [...new Set(patch.done)];
+  await req.course.updateOne({ $set: patch });
+  res.json(patch);
+});
+app.post("/api/courses/:id/:m/:l/:action", async (req, res) => {
+  const { m, l, action } = req.params,
+    c = req.course;
+  if (!/^[0-5]$/.test(m) || !/^[0-4]$/.test(l)) return res.sendStatus(404);
+  const item = c.modules[m]?.lessons[l];
+  if (!item) return res.sendStatus(404);
+  if (action === "audio" && item.hinglish)
+    return res.type("audio/wav").send(await speech(item.hinglish));
+  if (action !== "generate") return res.sendStatus(404);
+  if (item.text) return res.json(item);
+  const content = await enrich(c, m, l);
+  await c.updateOne({ $set: { ["modules." + m + ".lessons." + l]: content } });
+  res.json(content);
+});
+app.use("/api", (_, res) => res.sendStatus(404));
+app.use(express.static("client/dist"));
+app.get("/{*path}", (_, res) =>
+  res.sendFile(resolve("client/dist/index.html")),
+);
+app.use((err, req, res, next) => {
+  const status =
+    err instanceof z.ZodError &&
+    !err.issues.some((i) => ["modules", "quiz", "text"].includes(i.path[0]))
+      ? 400
+      : err.status || 502;
+  res
+    .status(status)
+    .json({
+      error:
+        status === 400
+          ? "Check your input."
+          : status === 401
+            ? "Please sign in again."
+            : "Request failed. Check the service configuration and try again.",
+    });
+});
+app.listen(
+  env.PORT || 5000,
+  secured && env.LOCAL_ONLY !== "true" ? "0.0.0.0" : "127.0.0.1",
+  () => console.log("Text to Learn ready"),
+);
