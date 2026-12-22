@@ -1,3 +1,4 @@
+import { grade } from "../shared/adaptive.js";
 import { requestOutline } from "./course-outline.js";
 import "dotenv/config";
 import express from "express";
@@ -11,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createCourse, samples } from "../shared/course.js";
 import {
+  makeCheck,
   visualGuide,
   outline,
   enrich,
@@ -48,6 +50,7 @@ const schema = new mongoose.Schema(
     modules: [mongoose.Schema.Types.Mixed],
     done: [Number],
     saved: Boolean,
+    learning: mongoose.Schema.Types.Mixed,
   },
   { timestamps: true },
 );
@@ -135,6 +138,103 @@ app.use("/api/courses/:id", async (req, res, next) => {
   req.course = await Course.findOne({ id: req.params.id, owner: req.owner });
   if (!req.course) return res.sendStatus(404);
   next();
+});
+app.post("/api/courses/:id/learning", async (req, res) => {
+  const c = req.course,
+    a = c.learning || {},
+    flat = c.modules.flatMap((m) => m.lessons);
+  const index = z.number().int().min(0).lt(flat.length),
+    choice = z.number().int().min(0).max(3);
+  const input = z
+    .discriminatedUnion("type", [
+      z.object({
+        type: z.literal("quiz"),
+        index,
+        n: z.number().int().min(0).max(9),
+        pick: choice,
+      }),
+      z.object({ type: z.literal("prepare"), index: index.optional() }),
+      z.object({
+        type: z.literal("submit"),
+        index: index.optional(),
+        token: z.string().uuid(),
+        picks: z.array(choice).min(1).max(10),
+      }),
+    ])
+    .parse(req.body);
+  const i = input.index,
+    item = flat[i],
+    base = i === undefined;
+  const key = base ? "placement" : "practice" + i;
+  const patch = {},
+    filter = { _id: c._id, owner: req.owner };
+  if (input.type === "quiz") {
+    const q = item.quiz?.[input.n];
+    if (!q || input.pick >= q.options.length)
+      return res.status(400).json({ error: "Invalid quiz option." });
+    const id = "q" + i + "_" + input.n;
+    patch[id] = grade(q, input.pick, a[id]);
+  } else if (input.type === "prepare") {
+    if (a[key]) return res.json({ [key]: a[key] });
+    if (!base && !item.text)
+      return res.status(409).json({ error: "Open the lesson first." });
+    let questions;
+    try {
+      if (env.GEMINI_API_KEY) questions = await makeCheck(c, i);
+    } catch (e) {
+      console.warn("Learning check unavailable", e.name, e.providerStatus);
+    }
+    if (!questions) {
+      if (!base || !c.modules.every((m) => m.lessons[0].quiz?.length))
+        return res
+          .status(503)
+          .json({
+            error:
+              "AI practice is busy. Try again shortly. Regular quizzes still update your path.",
+          });
+      questions = c.modules.map((m) => ({
+        ...m.lessons[0].quiz[0],
+        topic: m.lessons[0].title,
+      }));
+    }
+    patch[key] = { token: randomUUID(), questions };
+    filter["learning." + key] = { $exists: false };
+  } else {
+    const session = a[key];
+    if (!session || session.token !== input.token)
+      return res
+        .status(409)
+        .json({ error: "This check has changed. Reopen the course." });
+    if (
+      input.picks.length !== session.questions.length ||
+      session.questions.some((q, n) => input.picks[n] >= q.options.length)
+    )
+      return res.status(400).json({ error: "Answer every question." });
+    filter["learning." + key + ".token"] = session.token;
+    session.questions.forEach((q, n) => {
+      const id = base ? "base" + n : "review" + i;
+      patch[id] = {
+        ...grade(q, input.picks[n], a[id]),
+        question: q.question,
+        explanation: q.explanation,
+      };
+    });
+  }
+  const update = {
+    $set: Object.fromEntries(
+      Object.entries(patch).map(([k, v]) => ["learning." + k, v]),
+    ),
+  };
+  if (input.type === "submit") update.$unset = { ["learning." + key]: 1 };
+  const result = await Course.updateOne(filter, update);
+  if (!result.matchedCount)
+    return res
+      .status(409)
+      .json({
+        error: "Learning progress changed in another tab. Refresh to continue.",
+      });
+  if (input.type === "submit") patch[key] = null;
+  res.json(patch);
 });
 app.post(
   "/api/courses/:id/tutor",

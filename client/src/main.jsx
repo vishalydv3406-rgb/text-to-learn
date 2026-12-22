@@ -1,3 +1,4 @@
+import { roadmap } from "../../shared/adaptive";
 import React, { useState as state, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -33,6 +34,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { createCourse, samples } from "../../shared/course";
+import { Roadmap } from "./Adaptive";
 import Scene from "./Scene";
 import Lesson from "./Lesson";
 import { Study, Trail } from "./Study";
@@ -86,6 +88,15 @@ function App() {
     window.scrollTo(0, 0);
     toggle(false);
   }, [pathname]);
+  async function learn(c, event) {
+    const patch = await api("courses/" + c.id + "/learning", "POST", event);
+    set((old) =>
+      old.map((x) =>
+        x.id === c.id ? { ...x, learning: { ...x.learning, ...patch } } : x,
+      ),
+    );
+    return patch;
+  }
   async function change(c, patch, local = false) {
     try {
       if (!demo && !local)
@@ -94,11 +105,12 @@ function App() {
           patch ? "PATCH" : "DELETE",
           patch || undefined,
         );
-      store(
+      const apply = (old) =>
         patch
-          ? courses.map((x) => (x.id === c.id ? { ...c, ...patch } : x))
-          : courses.filter((x) => x.id !== c.id),
-      );
+          ? old.map((x) => (x.id === c.id ? { ...x, ...patch } : x))
+          : old.filter((x) => x.id !== c.id);
+      if (demo) store(apply(courses));
+      else set(apply);
       if (!patch) nav("/courses");
     } catch (e) {
       fail(e.message);
@@ -114,7 +126,7 @@ function App() {
     store([c, ...courses]);
     nav("/course/" + c.id);
   }
-  const props = { courses, change, api, generate };
+  const props = { courses, change, api, generate, learn: demo ? null : learn };
   const name = auth.user?.name || "Guest learner";
   return (
     <>
@@ -450,7 +462,7 @@ function Save({ c, change }) {
     </button>
   );
 }
-function Reader({ courses, change, api }) {
+function Reader({ courses, change, api, learn }) {
   const { id, m, l } = useParams(),
     c = courses.find((x) => x.id === id);
   if (!c || (m !== undefined && !c.modules[m]?.lessons?.[l]))
@@ -463,7 +475,12 @@ function Reader({ courses, change, api }) {
     url = (n) =>
       "/courses/" + id + "/module/" + Math.floor(n / 3) + "/lesson/" + (n % 3);
   const index = 3 * Number(m) + Number(l);
-  const next = flat.findIndex((_, n) => !c.done.includes(n));
+  const personal =
+    learn &&
+    Object.keys(c.learning || {}).some((k) => /^(base|q|review)\d/.test(k));
+  const next = personal
+    ? roadmap(c)[0].index
+    : flat.findIndex((_, n) => !c.done.includes(n));
   return (
     <main className="wrap reader">
       <Link className="row back" to={m ? "/course/" + id : "/courses"}>
@@ -475,7 +492,7 @@ function Reader({ courses, change, api }) {
         current={m === undefined ? undefined : index}
       />
       {m ? (
-        <Lesson {...{ c, change, api, index, url, flat }} />
+        <Lesson {...{ c, change, api, index, url, flat, learn }} />
       ) : (
         <>
           <div className="row heading">
@@ -495,10 +512,14 @@ function Reader({ courses, change, api }) {
           <h1>{c.title}</h1>
           <p>{c.description}</p>
           <Link className="primary" to={url(Math.max(0, next))}>
-            {next < 0 ? "Review" : next ? "Continue" : "Start"} course{" "}
+            {personal
+              ? "Continue my path"
+              : (next < 0 ? "Review" : next ? "Continue" : "Start") +
+                " course"}{" "}
             <ArrowRight />
           </Link>
-          <Trail {...{ c, flat, url, next }} />
+          {learn && <Roadmap {...{ c, url, learn }} />}
+          <Trail key={next} {...{ c, flat, url, next }} />
           {c.modules.map((mod, i) => (
             <section className="module" key={i}>
               <small>Module {i + 1}</small>

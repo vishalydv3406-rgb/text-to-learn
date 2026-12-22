@@ -1,3 +1,4 @@
+import { Coaching } from "./Adaptive";
 import VisualGuide from "./VisualGuide";
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -35,8 +36,29 @@ async function download(node, title) {
   }
   doc.save(title + ".pdf");
 }
-function Quiz({ q, n }) {
-  const [pick, select] = useState(null);
+function Quiz({ q, n, c, index, learn }) {
+  const [local, select] = useState(null),
+    [saving, save] = useState(false),
+    [error, fail] = useState("");
+  const pick = learn
+    ? (c.learning?.["q" + index + "_" + n]?.pick ?? null)
+    : local;
+  async function answer(i) {
+    if (!learn) {
+      select(i);
+      return;
+    }
+    if (saving || i === pick) return;
+    save(true);
+    fail("");
+    try {
+      await learn(c, { type: "quiz", index, n, pick: i });
+    } catch (e) {
+      fail("Answer not saved. " + e.message);
+    } finally {
+      save(false);
+    }
+  }
   return (
     <section className="module">
       <h3>
@@ -46,11 +68,15 @@ function Quiz({ q, n }) {
         <button
           key={i}
           className={"line " + (pick === i ? "selected" : "")}
-          onClick={() => select(i)}
+          disabled={saving}
+          aria-pressed={pick === i}
+          onClick={() => answer(i)}
         >
           {o}
         </button>
       ))}
+      {saving && <p role="status">Saving answer…</p>}
+      {error && <p role="alert">{error}</p>}
       {pick !== null && (
         <p role="status">
           <b>{pick === q.answer ? "Correct!" : "Try again."}</b> {q.explanation}
@@ -59,7 +85,7 @@ function Quiz({ q, n }) {
     </section>
   );
 }
-export default function Lesson({ c, change, api, index, url, flat }) {
+export default function Lesson({ c, change, api, index, url, flat, learn }) {
   const item = flat[index],
     done = c.done.includes(index),
     ref = useRef();
@@ -240,9 +266,16 @@ export default function Lesson({ c, change, api, index, url, flat }) {
         />
       )}
       <h2>Knowledge check</h2>
+      {learn && (
+        <p>
+          Each answer updates your learning path. You can correct a mistake and
+          verify it with fresh practice.
+        </p>
+      )}
       {item.quiz.map((q, n) => (
-        <Quiz key={n} {...{ q, n }} />
+        <Quiz key={n} {...{ q, n, c, index, learn }} />
       ))}
+      {learn && <Coaching {...{ c, index, url, learn }} />}
       <div className="row filters">
         <button
           className="primary"
