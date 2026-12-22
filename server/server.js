@@ -52,7 +52,11 @@ app.get("/api/health", (_, res) => {
   const ready = mongoose.connection.readyState === 1;
   res
     .status(ready ? 200 : 503)
-    .json({ ready, generation: env.GEMINI_API_KEY ? "gemini" : "template" });
+    .json({
+      ready,
+      generation: env.GEMINI_API_KEY ? "gemini" : "template",
+      revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
+    });
 });
 if (secured)
   app.use(
