@@ -1,3 +1,4 @@
+import { requestOutline } from "./course-outline.js";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -114,9 +115,13 @@ app.post("/api/courses", async (req, res) => {
       size: z.union([z.literal(0), z.literal(3)]),
     })
     .parse(req.body);
-  const data = env.GEMINI_API_KEY
-    ? await outline(input)
-    : createCourse(input.topic, input.level, input.size);
+  let data;
+  if (env.GEMINI_API_KEY) {
+    const result = await requestOutline(() => outline(input));
+    if (result.error)
+      return res.status(result.status).json({ error: result.error });
+    data = result.data;
+  } else data = createCourse(input.topic, input.level, input.size);
   const course = { ...data, id: randomUUID() };
   await Course.create({ ...course, owner: req.owner });
   res.status(201).json(course);
