@@ -1,0 +1,208 @@
+.appearance {
+  margin: 14px 0;
+  justify-content: space-between;
+}
+.appearance select {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px;
+  cursor: pointer;
+}
+@media screen {
+  html[data-theme="black"] {
+    color-scheme: dark;
+    background: #000;
+  }
+  html[data-theme="black"] body {
+    --orange: #ff945c;
+    --line: #363638;
+    color: #f5f3ee;
+    background: #000;
+  }
+  [data-theme="black"] body :is(header, .hero) {
+    background: #000;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .popup,
+      form,
+      .card,
+      .module,
+      .filters label,
+      .filters select,
+      .study,
+      .answer,
+      .flash,
+      .studio,
+      .lab-grid > section,
+      .twinGrid section,
+      .skills,
+      .twinFacts div,
+      .focusBody,
+      .ad-panel,
+      .readings article,
+      .lab article,
+      .lab details,
+      .lab .lab-result
+    ) {
+    background: #101011;
+    color: #f5f3ee;
+    border-color: var(--line);
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .tag,
+      .card .save,
+      .ideas button,
+      .sky,
+      .toolbox button,
+      .hint,
+      .ad-panel .ad-next,
+      .ad-check label,
+      .vg .vg-step,
+      .studioNav,
+      .metrics div,
+      .exercise aside,
+      .posts p,
+      .instrument select,
+      .instrument button,
+      .judge select,
+      .judge button,
+      .modelChoice select,
+      .twin button,
+      .focusBox button,
+      .certainty button,
+      .lab-sort button,
+      .lab input,
+      .lab select,
+      .lab textarea,
+      .twin select,
+      .exam input,
+      .imports input,
+      .studio input:not([type="range"]),
+      .studio select,
+      .studio textarea,
+      option
+    ) {
+    background: #202023;
+    color: #faf8f4;
+    border-color: #49494b;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .lab-heading,
+      .lab [role="status"],
+      .exam,
+      .focusBox,
+      .treeTwin b,
+      .insight,
+      .ad-title > span,
+      .ad-check label:has(:checked),
+      .checkReport,
+      .curve,
+      .vg-map > div > b,
+      .vg-fork > div > div,
+      .flash.flip
+    ) {
+    background: #112c27;
+    color: #dbfff0;
+    border-color: #386859;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .lab [role="alert"],
+      .checkReport.flag,
+      .vg .vg-problem,
+      .vg-fork > div > div:last-child,
+      .lab aside button:hover
+    ) {
+    background: #40251a;
+    color: #ffcfac;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .toolbox button:first-child,
+      .study form button,
+      .twin .exam button,
+      .focusBox button[aria-pressed="true"],
+      .certainty button[aria-pressed="true"],
+      .lab aside button[aria-pressed="true"]
+    ) {
+    background: #175c50;
+    color: white;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      nav,
+      .intro p,
+      .meta,
+      .progress,
+      .lab p,
+      .lab li,
+      .lab .lab-hint,
+      .imports,
+      .ad-next span span,
+      .studio .panel small
+    ) {
+    color: #cac9c6;
+  }
+  [data-theme="black"] body :is(.lab h1, .lab h2) {
+    color: #fff;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .twinLink,
+      .exam b,
+      .skills span b,
+      .vg-step span,
+      .lab a,
+      .lab-entry,
+      .ad-panel .ad-next:hover
+    ) {
+    color: #87deca;
+  }
+  [data-theme="black"]
+    body
+    :is(
+      .lab small,
+      .reader .ad-next small,
+      .ad-panel [role="alert"],
+      .vg .vg-tag,
+      .studioNav button[aria-pressed="true"],
+      .studioPick button,
+      .studio .panel a,
+      .score,
+      .active,
+      .sky:hover
+    ) {
+    color: var(--orange);
+  }
+  [data-theme="black"] .studioNav button[aria-pressed="true"] {
+    background: #30221a;
+  }
+  [data-theme="black"] .progress div {
+    background: #343438;
+  }
+  [data-theme="black"] .lab {
+    --ink: #e1fff4;
+    --muted: #cac9c6;
+  }
+  [data-theme="black"] :focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 2px;
+  }
+  [data-theme="black"] .print {
+    background: white;
+    color: #24231f;
+    color-scheme: light;
+    --orange: #dc501b;
+    --line: #e9e5dd;
+  }
+}

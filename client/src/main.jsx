@@ -46,6 +46,7 @@ import { Study, Trail } from "./Study";
 import { Moon, Sun } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./black.css";
 const env = import.meta.env,
   demo = !!env.VITE_DEMO,
   domain = env.VITE_AUTH0_DOMAIN,
@@ -53,7 +54,22 @@ const env = import.meta.env,
 const key = "ttl.courses.v1";
 const lessons = (c) => c.modules.flatMap((m) => m.lessons);
 const percent = (c) => Math.round((100 * c.done.length) / lessons(c).length);
+const Theme = React.createContext(null);
+const themes = { day: "Day", night: "Night landscape", black: "Black" };
 function App() {
+  const [theme, setTheme] = state(() => {
+    try {
+      const saved = localStorage.getItem("ttl.sky");
+      if (Object.hasOwn(themes, saved)) return saved;
+    } catch {}
+    return "day";
+  });
+  React.useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("ttl.sky", theme);
+    } catch {}
+  }, [theme]);
   const auth = useAuth0(),
     nav = useNavigate(),
     { pathname } = useLocation();
@@ -74,7 +90,15 @@ function App() {
     if (!res.ok)
       throw Error(
         (await res.json().catch(() => ({}))).error ||
-          "Unable to complete request. Please retry.",
+          {
+            401: "Please sign in again.",
+            413: "This upload is too large. Try a smaller file.",
+            429: "Too many requests. Wait a minute and try again.",
+            502: "The server did not respond. Try again shortly.",
+            503: "Service temporarily unavailable. Try again shortly.",
+            504: "The request timed out. Refresh to check for saved work before retrying.",
+          }[res.status] ||
+          "Request failed (" + res.status + "). Please try again.",
       );
     if (stream && res.headers.get("content-type")?.includes("x-ndjson")) {
       let buf = "",
@@ -156,7 +180,7 @@ function App() {
   const props = { courses, change, api, generate, learn: demo ? null : learn };
   const name = auth.user?.name || "Guest learner";
   return (
-    <>
+    <Theme.Provider value={{ theme, setTheme }}>
       <header>
         <div className="wrap bar">
           <Link className="brand" to="/">
@@ -187,6 +211,19 @@ function App() {
           {profile && (
             <div className="popup">
               <b>{name}</b>
+              <label className="appearance">
+                Theme
+                <select
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value)}
+                >
+                  {Object.entries(themes).map(([id, label]) => (
+                    <option value={id} key={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {!demo && courses && (
                 <Link
                   className="twinLink"
@@ -292,14 +329,16 @@ function App() {
       ) : (
         !error && <p className="wrap">Loading courses…</p>
       )}
-    </>
+    </Theme.Provider>
   );
 }
 function Composer({ generate }) {
   const [sources, setSources] = state([]),
     [video, setVideo] = state(""),
     [reading, setReading] = state(false);
-  const [night, sky] = state(() => localStorage.getItem("ttl.sky") === "night");
+  const { theme, setTheme } = React.useContext(Theme);
+  const night = theme === "night",
+    nextTheme = { day: "night", night: "black", black: "day" }[theme];
   const [topic, input] = state(""),
     [level, setLevel] = state("Beginner"),
     [size, setSize] = state(0),
@@ -308,6 +347,7 @@ function Composer({ generate }) {
   async function submit(e) {
     e.preventDefault();
     if (busy || reading) return;
+    fail("");
     if (!sources.length && !video && topic.trim().length < 2)
       return fail("Enter at least two characters.");
     wait(true);
@@ -332,17 +372,18 @@ function Composer({ generate }) {
   ];
   return (
     <section className={"hero " + (night ? "night" : "")}>
-      <Scene uid="hero" />
+      {theme !== "black" && <Scene uid="hero" />}
       <button
         className="sky"
-        aria-label="Night landscape"
-        aria-pressed={night}
-        onClick={() => {
-          sky(!night);
-          localStorage.setItem("ttl.sky", night ? "day" : "night");
-        }}
+        aria-label={"Switch to " + themes[nextTheme]}
+        title={"Switch to " + themes[nextTheme]}
+        onClick={() => setTheme(nextTheme)}
       >
-        {night ? <Sun /> : <Moon />}
+        {theme === "black" ? (
+          <Sun />
+        ) : (
+          <Moon fill={night ? "currentColor" : "none"} />
+        )}
       </button>
       <div className="intro">
         <h1>

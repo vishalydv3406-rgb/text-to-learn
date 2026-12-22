@@ -552,14 +552,25 @@ app.use((err, req, res, next) => {
     err instanceof z.ZodError &&
     !err.issues.some((i) => ["modules", "quiz", "text"].includes(i.path[0]))
       ? 400
-      : err.status || 502;
+      : err.status ||
+        (err.providerStatus === 429
+          ? 429
+          : err.name === "TimeoutError"
+            ? 504
+            : 502);
   res.status(status).json({
     error:
       status === 400
         ? "Check your input."
         : status === 401
           ? "Please sign in again."
-          : "Request failed. Check the service configuration and try again.",
+          : status === 413
+            ? "Your request is too large. Try a smaller file."
+            : status === 429 || err.providerStatus === 429
+              ? "Request limit reached. Please try again later."
+              : err.name === "TimeoutError"
+                ? "The request timed out. Try again shortly."
+                : "The server could not complete this request. Please try again shortly.",
   });
 });
 app.listen(

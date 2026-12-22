@@ -1,3 +1,4 @@
+import { requestModels, jsonBody } from "./model-fallback.js";
 import { track } from "./quality.js";
 const budgets = {
   outline: 3000,
@@ -36,12 +37,12 @@ export async function modelRequest(
           simple === backup ? primary : backup,
         ]),
       ];
-  const deadline = AbortSignal.timeout(90000);
-  for (const model of choices) {
-    const finish = track(model, audio ? "audio" : task);
-    let r;
-    try {
-      r = await fetch(
+  return requestModels(
+    choices,
+    audio ? "audio" : task,
+    stream,
+    (model, signal) =>
+      fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" +
           model +
           (stream ? ":streamGenerateContent?alt=sse" : ":generateContent"),
@@ -52,31 +53,11 @@ export async function modelRequest(
             "x-goog-api-key": env.GEMINI_API_KEY,
           },
           body: JSON.stringify(body),
-          signal:
-            task === "assessment" && model !== choices.at(-1)
-              ? AbortSignal.any([deadline, AbortSignal.timeout(30000)])
-              : deadline,
+          signal,
         },
-      );
-    } catch (error) {
-      finish(null, true);
-      if (model === choices.at(-1) || deadline.aborted) throw error;
-      continue;
-    }
-    if (r.ok) {
-      r.finish = finish;
-      return r;
-    }
-    finish(null, true);
-    if (
-      ![404, 500, 502, 503, 504].includes(r.status) ||
-      model === choices.at(-1)
-    )
-      throw Object.assign(Error("Generation failed"), {
-        providerStatus: r.status,
-      });
-    await r.body?.cancel();
-  }
+      ),
+    track,
+  );
 }
 export async function readStream(body, onDraft, finish = () => {}) {
   let usage;
@@ -120,7 +101,7 @@ export async function readStream(body, onDraft, finish = () => {}) {
 }
 export async function unpack(res) {
   try {
-    const data = await res.json();
+    const data = await jsonBody(res);
     res.finish(data.usageMetadata);
     return data;
   } catch (e) {

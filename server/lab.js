@@ -303,7 +303,10 @@ export function installLab(app, Course, User) {
       return fail(
         e.providerStatus === 429
           ? "AI usage limit reached. Try later."
-          : "The AI response was unavailable or incomplete. Please retry.",
+          : e.name === "TimeoutError"
+            ? "The AI timed out. Your inputs are still here. Try again."
+            : "The AI response was unavailable or incomplete. Please retry.",
+        e.providerStatus === 429 ? 429 : e.name === "TimeoutError" ? 504 : 503,
       );
     }
   });
