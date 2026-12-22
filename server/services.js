@@ -33,8 +33,12 @@ async function gemini(prompt, audio = false, schema) {
       signal: AbortSignal.timeout(90000),
     },
   );
-  if (!res.ok) throw Error("Generation failed");
-  const part = (await res.json()).candidates[0].content.parts.at(-1);
+  if (!res.ok)
+    throw Object.assign(Error("Generation failed"), {
+      providerStatus: res.status,
+    });
+  const part = (await res.json()).candidates?.[0]?.content?.parts?.at(-1);
+  if (!audio && !part?.text) throw Error("Empty generation");
   return audio
     ? Buffer.from(part.inlineData.data, "base64")
     : JSON.parse(part.text);
