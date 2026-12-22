@@ -187,8 +187,8 @@ export async function enrich(course, m, l) {
   };
   return review(item, course.level, gemini);
 }
-export async function speech(text) {
-  const data = await gemini("Read aloud in Hinglish: " + text, true);
+export async function speech(text, language = "Hinglish") {
+  const data = await gemini("Read aloud in " + language + ": " + text, true);
   const h = Buffer.alloc(44);
   h.write("RIFF");
   h.writeUInt32LE(36 + data.length, 4);

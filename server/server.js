@@ -1,3 +1,4 @@
+import { installLab } from "./lab.js";
 import { formats, snapshot } from "../shared/twin.js";
 import { miniLM, hfState } from "./huggingface.js";
 import { dashboard, audit, scope, courseId, record } from "./quality.js";
@@ -64,12 +65,16 @@ const schema = new mongoose.Schema(
     done: [Number],
     saved: Boolean,
     learning: mongoose.Schema.Types.Mixed,
+    lab: mongoose.Schema.Types.Mixed,
   },
   { timestamps: true },
 );
 schema.index({ owner: 1, id: 1 }, { unique: true });
 const Course = mongoose.model("Course", schema);
-const User = mongoose.model("User", { sub: { type: String, unique: true } });
+const User = mongoose.model("User", {
+  minutes: { type: [Number], default: undefined },
+  sub: { type: String, unique: true },
+});
 
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
 app.get("/api/health", (_, res) => {
@@ -199,6 +204,7 @@ app.use("/api/courses/:id", async (req, res, next) => {
   next();
 });
 studio(app);
+installLab(app, Course, User);
 app.post("/api/courses/:id/learning", async (req, res) => {
   const c = req.course,
     a = c.learning || {},

@@ -1,3 +1,4 @@
+import Lab from "./Lab";
 import Twin from "./Twin";
 import { Quality } from "./Quality";
 import Studio from "./Studio";
@@ -167,6 +168,7 @@ function App() {
               [House, "Home", "/"],
               [Library, "My courses", "/courses"],
               [Bookmark, "Saved", "/saved"],
+              ...(!demo && courses ? [[Sparkles, "Lab", "/lab"]] : []),
             ].map(([Icon, label, to]) => (
               <NavLink key={to} to={to}>
                 <Icon />
@@ -245,6 +247,12 @@ function App() {
         </main>
       ) : courses ? (
         <Routes>
+          {!demo && (
+            <Route
+              path="/lab/:id?/:lesson?"
+              element={<Lab {...{ api, courses, change }} />}
+            />
+          )}
           {!demo && (
             <Route
               path="/twin/:id?"
@@ -556,6 +564,11 @@ function Reader({ courses, change, api, learn }) {
         <ArrowLeft />
         {m ? c.title : "My courses"}
       </Link>
+      {!demo && (
+        <Link className="lab-entry" to={"/lab/" + id + "/" + (m ? index : 0)}>
+          <Sparkles /> Learning Lab
+        </Link>
+      )}
       <Study
         {...{ c, flat, url, api }}
         current={m === undefined ? undefined : index}
