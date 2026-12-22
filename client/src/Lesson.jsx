@@ -61,6 +61,7 @@ export default function Lesson({ c, change, api, index, url, flat }) {
   const item = flat[index],
     done = c.done.includes(index),
     ref = useRef();
+  const [attempt, retry] = useState(0);
   const [error, fail] = useState(""),
     [video, setVideo] = useState(""),
     [audio, setAudio] = useState(""),
@@ -77,7 +78,9 @@ export default function Lesson({ c, change, api, index, url, flat }) {
           modules[Math.floor(index / 3)].lessons[index % 3] = data;
           change(c, { modules }, true);
         })
-        .catch((e) => fail(e.message));
+        .catch((e) => {
+          if (active) fail(e.message || "Lesson generation failed.");
+        });
     else if (!import.meta.env.VITE_DEMO)
       api("youtube?query=" + encodeURIComponent(item.query))
         .then((r) => setVideo(r.id))
@@ -85,7 +88,7 @@ export default function Lesson({ c, change, api, index, url, flat }) {
     return () => {
       active = false;
     };
-  }, [item.text]);
+  }, [item.text, attempt]);
   useEffect(
     () => () => {
       if (audio) URL.revokeObjectURL(audio);
@@ -107,7 +110,16 @@ export default function Lesson({ c, change, api, index, url, flat }) {
     return (
       <p>
         {error || "Preparing your lesson…"}{" "}
-        {error && <button onClick={() => location.reload()}>Retry</button>}
+        {error && (
+          <button
+            onClick={() => {
+              fail("");
+              retry((n) => n + 1);
+            }}
+          >
+            Retry
+          </button>
+        )}
       </p>
     );
   const query = encodeURIComponent(item.query);
