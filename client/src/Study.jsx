@@ -164,7 +164,7 @@ export function Study({ c, current, api, url, flat }) {
     const previous = chat.at(-1)?.sources?.[0];
     const follow =
       previous &&
-      /^(why|how so|what about|and |can you|give |show |explain (it|that|this)|tell me more)|\b(it|this|that|those|these|they)\b/i.test(
+      /^(why|how so|what about|and |can you|give |show |explain (it|that|this)|tell me more)|\b(it|this|that|those|these|they|them|their|its)\b/i.test(
         question,
       );
     const context = follow
