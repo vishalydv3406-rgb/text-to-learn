@@ -1,3 +1,5 @@
+import { atlasStatus, initAtlas, clearVectors } from "./atlas.js";
+import { publicProof, extensions, revokeCourse } from "./extensions.js";
 import { installLab } from "./lab.js";
 import { formats, snapshot } from "../shared/twin.js";
 import { miniLM, hfState } from "./huggingface.js";
@@ -77,12 +79,14 @@ const User = mongoose.model("User", {
 });
 
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
+publicProof(app);
 app.get("/api/health", (_, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({
     ready,
     generation: env.GEMINI_API_KEY ? "gemini" : "template",
     miniLM: hfState,
+    atlasSearch: atlasStatus,
     revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
   });
 });
@@ -108,6 +112,7 @@ app.use(
     next();
   },
 );
+app.use("/api/transcribe", express.json({ limit: "3mb" }));
 app.use("/api", express.json({ limit: "360kb" }));
 app.use("/api", audit);
 dashboard(app);
@@ -203,6 +208,7 @@ app.use("/api/courses/:id", async (req, res, next) => {
   scope(req.course.id);
   next();
 });
+extensions(app, Course);
 studio(app);
 installLab(app, Course, User);
 app.post("/api/courses/:id/learning", async (req, res) => {
@@ -436,6 +442,8 @@ app.post(
 );
 app.delete("/api/courses/:id", async (req, res) => {
   await req.course.deleteOne();
+  await clearVectors(req.course._id);
+  await revokeCourse(req.course._id);
   res.json({ ok: true });
 });
 app.patch("/api/courses/:id", async (req, res) => {
@@ -578,6 +586,7 @@ app.listen(
   secured && env.LOCAL_ONLY !== "true" ? "0.0.0.0" : "127.0.0.1",
   () => {
     console.log("Text to Learn ready");
+    initAtlas();
     if (env.RENDER_GIT_COMMIT && env.MINILM_WARMUP !== "false")
       miniLM(["search readiness"], "health").catch(() =>
         console.warn("MiniLM warmup deferred"),

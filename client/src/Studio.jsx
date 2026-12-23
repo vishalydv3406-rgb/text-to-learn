@@ -15,6 +15,9 @@ import {
 import { retention, roadmap } from "../../shared/adaptive";
 import { Practice, Playground, Room } from "./Practice";
 import "./studio.css";
+const Theater = React.lazy(() => import("./Theater"));
+const Tools = React.lazy(() => import("./Tools"));
+
 const menu = [
   ["map", "Concept map", Orbit],
   ["stats", "Analytics", ChartNoAxesCombined],
@@ -24,6 +27,11 @@ const menu = [
   ["code", "Code", CodeXml],
   ["room", "Study room", Users],
   ["sources", "Sources", Layers],
+  ["film", "3D & video", Orbit],
+  ["arena", "Quiz arena", Users],
+  ["offline", "Offline", Layers],
+  ["proof", "Certificate", Check],
+  ["showcase", "Portfolio", CodeXml],
 ];
 function point(i, count, r) {
   const a = (2 * Math.PI * i) / count - Math.PI / 2;
@@ -249,7 +257,15 @@ function Stats({ c, flat, pick, index }) {
     </>
   );
 }
-export default function Studio({ c, api, change, flat, url, current }) {
+export default function Studio({
+  c,
+  courses,
+  api,
+  change,
+  flat,
+  url,
+  current,
+}) {
   const [tab, choose] = useState("map"),
     [index, pick] = useState(
       current ??
@@ -327,7 +343,9 @@ export default function Studio({ c, api, change, flat, url, current }) {
         ))}
       </div>
       <div className="panel">
-        {!["room", "sources"].includes(tab) && (
+        {!["room", "sources", "arena", "proof", "showcase", "offline"].includes(
+          tab,
+        ) && (
           <div className="studioPick">
             <select
               aria-label="Studio lesson"
@@ -365,7 +383,15 @@ export default function Studio({ c, api, change, flat, url, current }) {
               <Link to={url(index)}>open the lesson →</Link>
             </p>
           ))}
-        {tab === "code" && <Playground key={index} item={item} />}
+        {tab === "film" && <Theater key={index} {...{ c, index, api, item }} />}
+        {demo && tab === "code" && <Playground key={index} item={item} />}
+        {!demo &&
+          ["code", "arena", "offline", "proof", "showcase"].includes(tab) && (
+            <Tools
+              key={tab + (tab === "code" ? index : "")}
+              {...{ c, courses, item, index, api, change, tab }}
+            />
+          )}
         {tab === "room" && <Room api={api} />}
         {tab === "sources" && (
           <>

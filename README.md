@@ -2,6 +2,20 @@
 
 [Connect Gemini, Atlas, Auth0, Render and Vercel](SETUP.md) · Run `npm run setup` for local credential entry and `npm run check:env` for a format check.
 
+## Interactive tools
+
+Open **Learning studio** inside a course.
+
+- **Viva** can read questions aloud and use browser speech recognition in English or Hindi. The browser may process speech remotely. Review the transcript before submitting. Typed answers remain available.
+- **3D & video** uses a Gemini storyboard and a perspective canvas with four abstract models. Rotate by dragging, adjust the model, then record six seconds per scene in a visible tab. The downloaded video is captioned and silent. Preview and capture require Canvas and MediaRecorder.
+- **Quiz arena** lets up to twelve authenticated learners join via game code. The host controls rounds. Only share codes with people who may see the quiz content. Scores are calculated on the server and do not change grades. Games expire after an hour or a restart and require a single backend instance.
+- **Code** runs JavaScript locally. Python, Java and C++ require explicit consent to send source and standard input to Wandbox. Do not enter sensitive code. The app never executes these languages on Render.
+- **Offline** stores a device copy of prepared lessons and quizzes. Open the offline library and install it from a compatible browser. Practice does not sync. Copies are available after logout to anyone using the browser and must be removed separately.
+- **Certificate** issues a public, revocable verification URL after every lesson is marked complete and every lesson quiz answer is correct. The name is learner-supplied. A certificate is a completion record, not proof of identity or accreditation.
+- **Portfolio** imports one public GitHub project per course. Export a standalone HTML portfolio containing the attached projects and personal reflections. No automatic publication.
+- **Source uploads** can optionally send photos and up to five scanned PDF pages per file to Gemini for transcription. Review and edit the extracted text before creating a course.
+- The Gemini tutor caches 256-dimensional document embeddings for 30 days in MongoDB Atlas. An index named ttl_semantic_v1 uses a filter scoped to owner, course, model and content. The deployment user needs permission to create a search index. The health endpoint reports atlasSearch readiness. Set ATLAS_SEARCH=false to use the in-process path. MiniLM remains local. If indexing is delayed, search falls back to cosine ranking.
+
 ## Phase 2 · Personal learning
 
 Open **Learning twin** in the profile menu for a library view or from a course to set an exam date and replay history. These features run in the full Express app. The template demo keeps its original local quizzes.

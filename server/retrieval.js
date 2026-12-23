@@ -1,3 +1,4 @@
+import { persistent } from "./atlas.js";
 import { track } from "./quality.js";
 import { createHash } from "node:crypto";
 import { passages, retrieve, restricted } from "../shared/tutor.js";
@@ -72,12 +73,17 @@ export async function hybrid(course, q, current, embed = vectors) {
   if (!all.length || restricted(q))
     return { sources: [], method: "No evidence" };
   try {
-    const [query, ...vecs] = await embed(
-      [q, ...all.map((d) => d.title + "\n" + d.passage)],
-      String(course._id),
-    );
+    const texts = [q, ...all.map((d) => d.title + "\n" + d.passage)];
+    const { values, positions } =
+      embed === vectors
+        ? await persistent(course, texts, embed)
+        : { values: await embed(texts, String(course._id)) };
+    const [query, ...vecs] = values;
     const semantic = all
-      .map((d, i) => ({ d, sim: cosine(query, vecs[i]) }))
+      .map((d, i) => ({
+        d,
+        sim: !positions || positions.has(i + 1) ? cosine(query, vecs[i]) : 0,
+      }))
       .filter((x) => x.sim >= 0.54)
       .sort((a, b) => b.sim - a.sim)
       .slice(0, 8);
@@ -105,7 +111,7 @@ export async function hybrid(course, q, current, embed = vectors) {
         ...diverse.slice(0, 2),
         ...result.filter((x) => !diverse.slice(0, 2).includes(x)),
       ].slice(0, 4),
-      method: "BM25 + vectors",
+      method: positions ? "BM25 + Atlas Vector Search" : "BM25 + vectors",
       vector: query,
     };
   } catch {

@@ -1,3 +1,4 @@
+import { Voice } from "./Voice";
 import React, { useState, useRef, useEffect } from "react";
 import { Play, Send, RotateCcw } from "lucide-react";
 export function Practice({ mode, c, flat, index, api, change }) {
@@ -9,7 +10,7 @@ export function Practice({ mode, c, flat, index, api, change }) {
   const label = {
     teach:
       "Explain this concept in your own words. Get a correction and try teaching it again.",
-    viva: "Answer three increasingly specific questions, one at a time. Speak using your keyboard’s dictation or type your response.",
+    viva: "Answer three increasingly specific questions, one at a time. Listen to each prompt, then dictate or type your answer.",
     lab: "Make three decisions in a simulated scenario. Each choice changes the next situation.",
   }[mode];
   const finished = turns.length === 3;
@@ -91,6 +92,14 @@ export function Practice({ mode, c, flat, index, api, change }) {
             </aside>
           )}
           <h3>{step.next}</h3>
+          {mode === "viva" && !finished && (
+            <Voice
+              question={step.next}
+              answer={value}
+              edit={input}
+              busy={busy}
+            />
+          )}
           {finished ? (
             <button
               onClick={() => {

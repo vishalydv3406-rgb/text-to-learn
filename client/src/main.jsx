@@ -378,7 +378,7 @@ function App() {
     </Theme.Provider>
   );
 }
-function Composer({ generate }) {
+function Composer({ generate, api }) {
   const [sources, setSources] = state([]),
     [video, setVideo] = state(""),
     [reading, setReading] = state(false);
@@ -455,6 +455,7 @@ function Composer({ generate }) {
           />
           {!demo && (
             <Import
+              api={api}
               {...{ sources, setSources, video, setVideo, reading, setReading }}
             />
           )}
@@ -512,7 +513,7 @@ function Composer({ generate }) {
     </section>
   );
 }
-function Dashboard({ courses, change, generate, path }) {
+function Dashboard({ courses, change, generate, path, api }) {
   const home = path === "/",
     saved = path === "/saved";
   const [q, search] = state(""),
@@ -528,7 +529,7 @@ function Dashboard({ courses, change, generate, path }) {
   );
   return (
     <>
-      {home && <Composer generate={generate} />}
+      {home && <Composer generate={generate} api={api} />}
       <main className="wrap">
         <div className="row heading">
           <h2>
@@ -664,7 +665,7 @@ function Reader({ courses, change, api, learn }) {
         <>
           <Studio
             key={c.id + ":" + index}
-            {...{ c, api, change, flat, url }}
+            {...{ c, courses, api, change, flat, url }}
             current={index}
           />
           <Lesson {...{ c, change, api, index, url, flat, learn }} />
@@ -694,7 +695,7 @@ function Reader({ courses, change, api, learn }) {
                 " course"}{" "}
             <ArrowRight />
           </Link>
-          <Studio key={c.id} {...{ c, api, change, flat, url }} />
+          <Studio key={c.id} {...{ c, courses, api, change, flat, url }} />
           {learn && <Roadmap {...{ c, url, learn }} />}
           <Trail key={next} {...{ c, flat, url, next }} />
           {c.modules.map((mod, i) => (
@@ -714,7 +715,17 @@ function Reader({ courses, change, api, learn }) {
     </main>
   );
 }
+const Verify = React.lazy(() => import("./Proof"));
 function Session() {
+  if (location.pathname.startsWith("/verify/"))
+    return (
+      <React.Suspense fallback="Checking certificate…">
+        <Verify id={location.pathname.split("/")[2]} />
+      </React.Suspense>
+    );
+  return <Account />;
+}
+function Account() {
   const navigate = useNavigate();
   if (!domain) return <App />;
   return (

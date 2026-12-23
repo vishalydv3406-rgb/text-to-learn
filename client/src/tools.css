@@ -1,0 +1,75 @@
+.work,
+.credential {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.work button,
+.credential button,
+.work select,
+.work input:not([type="checkbox"]),
+.work textarea,
+.imports textarea {
+  background: #eff5f1;
+  color: #123d36;
+  border: 1px solid #b3cfc4;
+  padding: 11px;
+  border-radius: 12px;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+.work textarea,
+.imports textarea {
+  width: 100%;
+  height: 125px;
+}
+.work .actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.work button:disabled,
+.credential button:disabled {
+  opacity: 0.52;
+}
+.work .primary,
+.credential button {
+  color: white;
+  background: #10594d;
+}
+.credential {
+  font: 16px system-ui;
+  margin: 30px auto;
+  padding: clamp(20px, 4vw, 45px);
+  max-width: 720px;
+  background: #fff9ec;
+  color: #154841;
+  border: 4px double #b78c43;
+}
+.credential strong {
+  font: 32px Georgia;
+}
+.work canvas,
+.work video {
+  display: block;
+  width: 100%;
+  border-radius: 18px;
+  touch-action: none;
+}
+.work input[type="range"] {
+  accent-color: #16745f;
+  max-width: 100%;
+}
+.work a,
+.credential a {
+  text-decoration: underline;
+}
+.work .editor textarea {
+  white-space: pre;
+  min-height: 200px;
+}
+.work pre {
+  white-space: pre-wrap;
+}
