@@ -1,3 +1,5 @@
+import { LessonCode } from "./CodeExample";
+import { codingTopic, standardBfs } from "../../shared/coding";
 import { Confidence, Focus, Insight, useStudy } from "./Focus";
 import { Review } from "./Quality";
 import { Coaching } from "./Adaptive";
@@ -39,6 +41,24 @@ async function download(node, title) {
       ? [...e.children]
       : [e],
   )) {
+    if (element.classList.contains("lesson-code")) {
+      const code = element.querySelector(".program code")?.textContent;
+      if (code) {
+        doc.setFont("courier", "normal");
+        doc.setFontSize(9);
+        doc.setTextColor(28, 40, 39);
+        for (const line of doc.splitTextToSize(code, 178)) {
+          if (y > 279) {
+            doc.addPage();
+            y = 14;
+          }
+          doc.text(line, 14, y + 4);
+          y += 4.3;
+        }
+        y += 4;
+      }
+      continue;
+    }
     const canvas = await capture(element, {
       scale: 1.75,
       backgroundColor: "#ffffff",
@@ -256,7 +276,15 @@ export default function Lesson({ c, change, api, index, url, flat, learn }) {
           ))}
         </ul>
         {paragraphs(item.text)}
-        {item.code && <pre>{item.code}</pre>}
+        {item.code &&
+          (import.meta.env.VITE_DEMO || !standardBfs(item.title)) && (
+            <pre>{item.code}</pre>
+          )}
+        {!import.meta.env.VITE_DEMO &&
+          (item.code ||
+            codingTopic(
+              [c.title, c.topic, item.title, ...item.topics].join(" "),
+            )) && <LessonCode key={index} {...{ c, item, api, index }} />}
         {item.guide && <VisualGuide guide={item.guide} />}
         <h3>Try it yourself</h3>
         <p>{item.exercise}</p>

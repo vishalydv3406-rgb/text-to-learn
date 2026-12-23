@@ -1,3 +1,12 @@
+import { Language, Program } from "./CodeExample";
+import {
+  wantsCode,
+  standardBfs,
+  languageOf,
+  codeQuery,
+} from "../../shared/coding";
+import { bfsExample } from "../../shared/bfs";
+import { restricted } from "../../shared/tutor";
 import { gaps } from "../../shared/inquiry";
 import { Feedback } from "./Quality";
 import React, { useState, useRef, useEffect } from "react";
@@ -154,6 +163,10 @@ export function Study({ c, current, api, url, flat, learn }) {
     [q, input] = useState(""),
     [waiting, wait] = useState(false);
   const [engine, enginePick] = useState("gemini");
+  const [language, pickLanguage] = useState(() =>
+    languageOf(c.topic || c.title),
+  );
+  const [writing, setWriting] = useState(false);
   const [draft, preview] = useState("");
   const topic =
     flat[current]?.title ||
@@ -191,11 +204,54 @@ export function Study({ c, current, api, url, flat, learn }) {
       row,
     );
   }
-  async function ask(question, remedy) {
+  async function ask(question, remedy, force = false) {
     if (!question.trim() || waiting) return;
     wait(true);
     input("");
     set((old) => [...old, { question }]);
+    const coding =
+      !remedy &&
+      !restricted(question) &&
+      (force ||
+        engine === "code" ||
+        wantsCode(question) ||
+        (!/no code|without code/i.test(question) &&
+          !!chat.at(-1)?.program &&
+          /^(?:now |in )?(?:python|cpp|c\+\+|java|javascript|js)\s*$/i.test(
+            question.trim(),
+          )));
+    if (coding) {
+      const task = codeQuery(
+        question,
+        chat.at(-1)?.task || chat.at(-2)?.question,
+        flat[current]?.title || c.topic || c.title,
+      );
+      const lang = languageOf(question, language);
+      setWriting(true);
+      try {
+        if (restricted(task))
+          throw Error("Remove sensitive details and try again.");
+        let program;
+        if (standardBfs(task)) program = bfsExample(lang);
+        else if (engine === "local" || import.meta.env.VITE_DEMO)
+          throw Error(
+            "For generated programs, choose Code tutor. Local search only has the built-in multi-source BFS example.",
+          );
+        else
+          program = await api("courses/" + c.id + "/code", "POST", {
+            question: task,
+            language: lang,
+            current,
+          });
+        set((old) => [...old, { program, task }]);
+      } catch (e) {
+        set((old) => [...old, { answer: e.message, task }]);
+      } finally {
+        setWriting(false);
+        wait(false);
+      }
+      return;
+    }
     const previous = chat.at(-1)?.sources?.[0];
     const follow =
       !remedy &&
@@ -236,7 +292,9 @@ export function Study({ c, current, api, url, flat, learn }) {
     }
   }
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    if (chat.at(-1)?.program)
+      end.current?.previousElementSibling?.scrollIntoView({ block: "start" });
+    else end.current?.scrollIntoView({ block: "nearest" });
   }, [chat, tab, draft]);
   return (
     <>
@@ -331,6 +389,7 @@ export function Study({ c, current, api, url, flat, learn }) {
                     set([]);
                   }}
                 >
+                  <option value="code">Code tutor · Complete programs</option>
                   <option value="gemini">Gemini · Hybrid search</option>
                   <option value="agentic">
                     Agentic RAG · Multi-step research
@@ -341,26 +400,46 @@ export function Study({ c, current, api, url, flat, learn }) {
                   <option value="local">MiniLM · Excerpts only</option>
                 </select>
                 <small>
-                  {engine === "agentic"
-                    ? "Break a question into searches, compare sources and check the synthesis. Uses additional AI calls."
-                    : engine === "team"
-                      ? "A coach plans, a writer cites, and a reviewer checks the draft and can request one rewrite. Uses more model calls."
-                      : engine === "graph"
-                        ? "Expand hybrid results with concepts shared by lessons and documents."
-                        : engine === "local"
-                          ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
-                          : engine === "hf"
-                            ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
-                            : "Search by keyword and meaning."}
+                  {engine === "code"
+                    ? "Generate a complete program with examples and complexity. AI examples can use general programming knowledge."
+                    : engine === "agentic"
+                      ? "Break a question into searches, compare sources and check the synthesis. Uses additional AI calls."
+                      : engine === "team"
+                        ? "A coach plans, a writer cites, and a reviewer checks the draft and can request one rewrite. Uses more model calls."
+                        : engine === "graph"
+                          ? "Expand hybrid results with concepts shared by lessons and documents."
+                          : engine === "local"
+                            ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
+                            : engine === "hf"
+                              ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
+                              : "Search by keyword and meaning."}
                 </small>
               </label>
             )}
             <p>
-              Search {c.sources?.length || 0} documents and{" "}
+              Code requests use the code tutor outside local mode. Search{" "}
+              {c.sources?.length || 0} documents and{" "}
               {flat.filter((l) => l.text).length} available lessons and their
               visual guides. Ask a follow-up or open a citation to check the
               source.
             </p>
+            {!import.meta.env.VITE_DEMO && (
+              <div className="code-actions">
+                <Language
+                  language={language}
+                  disabled={waiting}
+                  onChange={pickLanguage}
+                />
+                <button
+                  disabled={waiting}
+                  onClick={() =>
+                    ask(q.trim() || "Multi-source BFS", null, true)
+                  }
+                >
+                  {q.trim() ? "Show code" : "Try multi-source BFS"}
+                </button>
+              </div>
+            )}
             {topic ? (
               <button
                 className="hint"
@@ -378,7 +457,33 @@ export function Study({ c, current, api, url, flat, learn }) {
               </button>
             )}
             {chat.map((m, i) =>
-              m.question ? (
+              m.program ? (
+                <div className="answer" key={i}>
+                  {m.program.builtin && (
+                    <div className="code-actions">
+                      {["C++", "Python", "Java", "JavaScript"].map((lang) => (
+                        <button
+                          key={lang}
+                          aria-pressed={m.program.language === lang}
+                          onClick={() => {
+                            pickLanguage(lang);
+                            set((old) =>
+                              old.map((msg, j) =>
+                                i === j
+                                  ? { ...msg, program: bfsExample(lang) }
+                                  : msg,
+                              ),
+                            );
+                          }}
+                        >
+                          {lang}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <Program key={m.program.language} data={m.program} />
+                </div>
+              ) : m.question ? (
                 <div className="mine" key={i}>
                   {m.question}
                 </div>
@@ -469,7 +574,13 @@ export function Study({ c, current, api, url, flat, learn }) {
               ),
             )}
             {waiting && (
-              <p>{draft ? "Draft · " + draft : "Checking the course…"}</p>
+              <p>
+                {writing
+                  ? "Writing program…"
+                  : draft
+                    ? "Draft · " + draft
+                    : "Checking the course…"}
+              </p>
             )}
             <div ref={end} />
           </div>
@@ -481,7 +592,11 @@ export function Study({ c, current, api, url, flat, learn }) {
             }}
           >
             <input
-              placeholder="Ask about a concept…"
+              placeholder={
+                engine === "code"
+                  ? "Algorithm or coding problem…"
+                  : "Ask about a concept…"
+              }
               aria-label="Course question"
               value={q}
               maxLength={500}

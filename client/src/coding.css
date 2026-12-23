@@ -1,0 +1,99 @@
+.code-actions,
+.distances {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.code-actions button,
+.code-actions select,
+.walk textarea {
+  background: #edf5ef;
+  color: #143b34;
+  border: 1px solid #ccded6;
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.code-actions button:hover {
+  color: var(--orange);
+}
+.code-actions button svg {
+  width: 16px;
+  height: 16px;
+}
+.code-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.program,
+.lesson-code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.program pre {
+  white-space: pre;
+  overflow: auto;
+  max-height: 480px;
+  line-height: 1.55;
+  tab-size: 4;
+  font-size: 13px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #101d20;
+  color: #ecf8ef;
+}
+.program h3 {
+  margin: 6px 0 12px;
+}
+.program details {
+  padding: 10px 0;
+}
+.program p,
+.program li {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.walk textarea {
+  height: 128px;
+  resize: vertical;
+  font-family: monospace;
+  outline: revert;
+}
+.distances div {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.distances [data-seen="true"] {
+  background: #164841;
+  color: white;
+}
+.distances small {
+  color: inherit;
+}
+[data-theme="black"] .code-actions :is(select, button),
+[data-theme="black"] .walk textarea {
+  background: #192321;
+  color: #dfffee;
+  border-color: #34574f;
+}
+.thread .code-actions {
+  font-size: 13px;
+}
+.study .thread {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 550px) {
+  .study .answer:has(.program) {
+    padding: 12px 9px;
+  }
+  .program pre {
+    font-size: 12px;
+  }
+}

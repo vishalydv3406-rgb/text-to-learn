@@ -1,3 +1,4 @@
+import { installCoding } from "./coding.js";
 import { expandGraph } from "./graph.js";
 import { teach } from "./team.js";
 import { startTrace } from "./quality.js";
@@ -224,6 +225,7 @@ app.use("/api/courses/:id", async (req, res, next) => {
   scope(req.course.id);
   next();
 });
+installCoding(app);
 extensions(app, Course);
 studio(app);
 installLab(app, Course, User);

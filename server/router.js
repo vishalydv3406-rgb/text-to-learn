@@ -3,6 +3,7 @@ import { track } from "./quality.js";
 const budgets = {
   outline: 3000,
   tutor: 1600,
+  coding: 5200,
   assessment: 1800,
   lesson: 9400,
   review: 2200,
