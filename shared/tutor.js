@@ -144,10 +144,25 @@ export async function respond(course, question, current, generate, supplied) {
     sources: [],
   };
   if (!sources.length) return none;
+  // If search ranked a bare code example first, pair it with the same
+  // lesson's explanation. Use only filtered passages and keep both citations.
+  const lead = sources[0];
+  const lesson =
+    lead.index >= 0
+      ? course.modules?.flatMap((m) => m.lessons)[lead.index]
+      : null;
+  const context =
+    lesson?.code?.trim() === lead.passage && lesson.text
+      ? passages({
+          modules: [{ lessons: [{ title: lesson.title, text: lesson.text }] }],
+        }).find((p) => p.passage && p.passage !== lead.passage)
+      : null;
   const extract = {
     mode: "Course search",
-    answer: sources[0].passage,
-    sources: sources.slice(0, 2),
+    answer: context ? context.passage + "\n\n" + lead.passage : lead.passage,
+    sources: context
+      ? [{ ...lead, passage: context.passage }, ...sources.slice(0, 2)]
+      : sources.slice(0, 2),
   };
   if (!generate) return extract;
   let invalidCitation = false;
