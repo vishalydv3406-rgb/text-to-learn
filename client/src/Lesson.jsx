@@ -1,5 +1,6 @@
+import { lessonVariant } from "../../shared/fire";
 import { LessonCode } from "./CodeExample";
-import { codingTopic, standardBfs } from "../../shared/coding";
+import { codingTopic } from "../../shared/coding";
 import { Confidence, Focus, Insight, useStudy } from "./Focus";
 import { Review } from "./Quality";
 import { Coaching } from "./Adaptive";
@@ -277,7 +278,7 @@ export default function Lesson({ c, change, api, index, url, flat, learn }) {
         </ul>
         {paragraphs(item.text)}
         {item.code &&
-          (import.meta.env.VITE_DEMO || !standardBfs(item.title)) && (
+          (import.meta.env.VITE_DEMO || lessonVariant(item) === "custom") && (
             <pre>{item.code}</pre>
           )}
         {!import.meta.env.VITE_DEMO &&

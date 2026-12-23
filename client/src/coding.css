@@ -97,3 +97,32 @@
     font-size: 12px;
   }
 }
+.fire-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  max-width: 240px;
+  margin: auto;
+}
+.fire-grid b {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  font-size: 17px;
+  background: #e1efe9;
+  color: #17443c;
+}
+.fire-grid [data-cell="lit"] {
+  background: #ff984b;
+  color: #3a1806;
+}
+.fire-grid [data-cell="wall"] {
+  background: #37383c;
+  color: white;
+  font-size: 14px;
+}
+.code-actions button[aria-pressed="true"] {
+  background: #11574e !important;
+  color: white !important;
+}

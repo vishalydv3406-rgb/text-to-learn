@@ -1,13 +1,7 @@
+import { lessonVariant, fireExample } from "../../shared/fire";
 import React, { useState } from "react";
 import { Copy, Download, CodeXml } from "lucide-react";
-import {
-  languages,
-  simulate,
-  sample,
-  standardBfs,
-  codingTopic,
-  languageOf,
-} from "../../shared/coding";
+import { languages, simulate, sample, languageOf } from "../../shared/coding";
 import { bfsExample } from "../../shared/bfs";
 import "./coding.css";
 
@@ -170,7 +164,7 @@ export function Program({ data }) {
           ))}
         </ol>
       </details>
-      {data.builtin && <Trace />}
+      {data.grid ? <GridSteps /> : data.builtin && <Trace />}
       <p>
         <b>Complexity</b> · {data.complexity}
       </p>
@@ -181,18 +175,53 @@ export function Program({ data }) {
   );
 }
 
+function GridSteps() {
+  const [step, pick] = useState(0);
+  return (
+    <details className="walk">
+      <summary>Visualize fire spread</summary>
+      <div className="code-actions">
+        {[0, 1, 2].map((i) => (
+          <button key={i} aria-pressed={step === i} onClick={() => pick(i)}>
+            Minute {i}
+          </button>
+        ))}
+      </div>
+      <div className="fire-grid" aria-label="Sample grid">
+        {fireExample.output
+          .split("\n")
+          .slice(1)
+          .join(" ")
+          .split(" ")
+          .map((v, i) => (
+            <b
+              key={i}
+              data-cell={
+                v === "-1" ? "wall" : Number(v) <= step ? "lit" : "open"
+              }
+            >
+              {v === "-1" ? "Wall" : Number(v) <= step ? v : "·"}
+            </b>
+          ))}
+      </div>
+      <p role="status">{fireExample.steps[step]}</p>
+    </details>
+  );
+}
 export function LessonCode({ item, c, api, index }) {
-  const label = item.title + " " + (c.topic || c.title);
-  const special =
-    standardBfs(item.title) ||
-    (!item.code &&
-      standardBfs(c.topic || c.title) &&
-      !/\b(?:grid|matrix|oranges?|weighted|directed)\b/i.test(item.title));
+  const label =
+    item.title + " " + (item.exercise || "") + " " + (c.topic || c.title);
+  const kind = lessonVariant(item);
   const [language, pick] = useState(() => languageOf(label)),
     [result, show] = useState(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
-  const data = special ? bfsExample(language) : result;
+  const special = kind === "graph" || (kind === "fire" && language === "C++");
+  const data = special
+    ? kind === "fire"
+      ? fireExample
+      : bfsExample(language)
+    : result;
   async function generate() {
     wait(true);
     fail("");
@@ -202,7 +231,9 @@ export function LessonCode({ item, c, api, index }) {
           question: (
             "Implement " +
             item.title +
-            " for the course " +
+            ". " +
+            (item.exercise || "") +
+            " Course: " +
             c.title
           ).slice(0, 500),
           language,

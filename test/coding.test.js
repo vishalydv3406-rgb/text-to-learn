@@ -73,3 +73,26 @@ test("bad graph input is rejected before simulation", () => {
   ])
     assert.throws(() => simulate(v));
 });
+import { lessonVariant, fireExample } from "../shared/fire.js";
+test("exercise context wins over generic multi-source BFS title", () => {
+  const title = "Implementing the multisource BFS propagation logic";
+  const exercise =
+    "Write a complete C++ program that simulates fire spread on a 2D grid using multisource BFS. Given a grid of size N x M where 0 represents open space, 1 represents a wall, and 2 represents an initial fire source, compute the minimum time for the fire to reach all reachable empty cells. Print the final distance matrix.";
+  assert.equal(lessonVariant({ title, exercise }), "fire");
+  assert.equal(
+    lessonVariant({ title, exercise: exercise + " Include diagonal moves." }),
+    "custom",
+  );
+  assert.equal(
+    lessonVariant({ title, exercise: "Use directed edges." }),
+    "custom",
+  );
+  assert.equal(
+    lessonVariant({
+      title,
+      exercise: "Find shortest distances in an undirected graph.",
+    }),
+    "graph",
+  );
+  assert.equal(fireExample.output, "2\n0 1 2\n1 -1 1\n2 1 0");
+});

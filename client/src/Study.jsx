@@ -224,7 +224,9 @@ export function Study({ c, current, api, url, flat, learn }) {
       const task = codeQuery(
         question,
         chat.at(-1)?.task || chat.at(-2)?.question,
-        flat[current]?.title || c.topic || c.title,
+        flat[current]?.title
+          ? flat[current].title + " " + (flat[current].exercise || "")
+          : c.topic || c.title,
       );
       const lang = languageOf(question, language);
       setWriting(true);
