@@ -3,6 +3,40 @@ import assert from "node:assert/strict";
 import { requestModels, jsonBody } from "../server/model-fallback.js";
 const track = () => () => {};
 const models = ["first", "backup"];
+test("short tutor stages reserve time for failover without shortening streams", async () => {
+  for (const task of ["planner", "verifier", "decompose", "tutor"]) {
+    const timers = [];
+    const response = await requestModels(
+      models,
+      task,
+      false,
+      async (model) =>
+        model === "first"
+          ? new Response(null, { status: 503 })
+          : Response.json(true),
+      track,
+      (ms) => {
+        timers.push(ms);
+        return new AbortController().signal;
+      },
+    );
+    assert.deepEqual(timers, [18000, 8000]);
+    assert.equal(await jsonBody(response), true);
+  }
+  const timers = [];
+  await requestModels(
+    models,
+    "tutor",
+    true,
+    async () => new Response("data"),
+    track,
+    (ms) => {
+      timers.push(ms);
+      return new AbortController().signal;
+    },
+  );
+  assert.deepEqual(timers, [90000]);
+});
 test("a stalled outline body leaves time for the backup", async () => {
   const timers = [],
     calls = [];

@@ -62,7 +62,8 @@ async function readFile(file, api, allowScan) {
             throw Error(
               "Split this PDF into files of up to five scanned pages.",
             );
-          body = await scan({ ...page.getViewport({ scale: 1 }), page }, api);
+          const { width, height } = page.getViewport({ scale: 1 });
+          body = await scan({ width, height, page }, api);
         }
         text += "\nPage " + i + " · " + body;
       }
@@ -70,7 +71,7 @@ async function readFile(file, api, allowScan) {
       await task.destroy();
     }
   } else if (/\.(txt|md)$/i.test(file.name)) text = await file.text();
-  else throw Error("Choose PDF, TXT or Markdown files.");
+  else throw Error("Choose a PDF, TXT, Markdown, PNG, JPEG or WebP file.");
   if (!text.replace(/Page \d+ ·/g, "").trim())
     throw Error(
       "No selectable text found. Use a text-based PDF or transcript.",

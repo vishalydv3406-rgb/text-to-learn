@@ -2,6 +2,7 @@ import { installCoding } from "./coding.js";
 import { expandGraph } from "./graph.js";
 import { teach } from "./team.js";
 import { startTrace } from "./quality.js";
+import { protect, checkBody, finishStream } from "./http.js";
 import { atlasStatus, initAtlas, clearVectors } from "./atlas.js";
 import { publicProof, extensions, revokeCourse } from "./extensions.js";
 import { installLab } from "./lab.js";
@@ -43,6 +44,8 @@ import { respond, restricted, retrieve } from "../shared/tutor.js";
 const env = process.env,
   app = express();
 const secured = !!env.AUTH0_ISSUER;
+if (secured && !env.AUTH0_AUDIENCE?.trim())
+  throw Error("Set AUTH0_AUDIENCE when enabling Auth0.");
 if (
   !secured &&
   (env.NODE_ENV === "production" ||
@@ -82,6 +85,7 @@ const User = mongoose.model("User", {
   sub: { type: String, unique: true },
 });
 
+protect(app, secured);
 if (env.CLIENT_ORIGIN) app.use(cors({ origin: env.CLIENT_ORIGIN }));
 publicProof(app);
 app.get("/api/health", (_, res) => {
@@ -119,7 +123,7 @@ app.use(
 );
 app.use("/api/transcribe", express.json({ limit: "3mb" }));
 app.use("/api", express.json({ limit: "360kb" }));
-app.use("/api", audit);
+app.use("/api", checkBody, audit);
 dashboard(app);
 app.post(
   "/api/benchmark",
@@ -652,6 +656,7 @@ app.use(express.static("client/dist"));
 app.get("/{*path}", (_, res) =>
   res.sendFile(resolve("client/dist/index.html")),
 );
+app.use(finishStream);
 app.use((err, req, res, next) => {
   const status =
     err instanceof z.ZodError &&

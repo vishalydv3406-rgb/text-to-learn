@@ -119,6 +119,7 @@ function App() {
         for (const line of lines) {
           if (!line.trim()) continue;
           const event = JSON.parse(line);
+          if (event.error) throw Error(event.error);
           if (event.result) result = event.result;
           else stream(event);
         }

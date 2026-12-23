@@ -1,5 +1,9 @@
 // Leave the backup model time inside the same request budget, including body reads.
 const firstMs = {
+  planner: 8000,
+  verifier: 8000,
+  decompose: 8000,
+  tutor: 8000,
   lesson: 45000,
   video: 45000,
   guide: 40000,
@@ -18,7 +22,10 @@ export async function requestModels(
   track,
   timeout = (ms) => AbortSignal.timeout(ms),
 ) {
-  const deadline = timeout(90000);
+  // Reviewed answers make several sequential calls before the learner sees a result.
+  const shortCall =
+    !stream && ["planner", "verifier", "decompose", "tutor"].includes(task);
+  const deadline = timeout(shortCall ? 18000 : 90000);
   for (const model of models) {
     const last = model === models.at(-1);
     const signal =
