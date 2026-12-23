@@ -1,3 +1,12 @@
+export function needsConfirmation(answers, review) {
+  if (review?.correct && review.confidence === "low") return true;
+  return answers.some(
+    (v) =>
+      v?.correct &&
+      v.confidence === "low" &&
+      (!review?.correct || review.at < v.at),
+  );
+}
 // Derive the roadmap from per-question evidence, never from completion alone.
 export function roadmap(c, now = Date.now()) {
   const a = c.learning || {};
@@ -46,7 +55,6 @@ export function roadmap(c, now = Date.now()) {
           reason =
             "You corrected an earlier mistake. Try a different question to check your understanding.";
         } else {
-          const at = Math.max(review?.at || 0, ...answers.map((x) => x.at));
           const due = retention(c, index, now).due;
           if (now >= due) {
             state = "Due";
@@ -81,11 +89,7 @@ export function roadmap(c, now = Date.now()) {
       ) {
         rank = -1;
         reason = "Possible misconception. " + reason;
-      } else if (
-        state === "Strong" &&
-        answers.some((x) => x.confidence === "low") &&
-        !review?.correct
-      ) {
+      } else if (state === "Strong" && needsConfirmation(answers, review)) {
         state = "Verify";
         rank = 1;
         reason =
@@ -110,8 +114,9 @@ export function grade(question, pick, previous, now = Date.now()) {
     throw RangeError("Invalid option");
   const correct = pick === question.answer;
   return {
-    attempts: (previous?.attempts || 0) + 1,
-    successes: (previous?.successes || 0) + Number(correct),
+    attempts: (previous?.attempts ?? (previous ? 1 : 0)) + 1,
+    successes:
+      (previous?.successes ?? Number(!!previous?.correct)) + Number(correct),
     pick,
     correct,
     at: now,
@@ -130,10 +135,15 @@ export function retention(c, index, now = Date.now()) {
   if (!rows.length) return null;
   const at = Math.max(...rows.map((r) => r.at));
   const misses = rows.filter((r) => r.missed).length;
+  const confirmed =
+    review?.correct && review.at >= at && !needsConfirmation(rows, review);
   const interval = Math.min(
     60,
-    ((review?.correct ? 7 : 2) *
-      Math.pow(1.7, Math.max(0, (review?.successes || 0) - 1))) /
+    ((confirmed ? 7 : 2) *
+      Math.pow(
+        1.7,
+        confirmed ? Math.max(0, (review?.successes || 0) - 1) : 0,
+      )) /
       (1 + misses * 0.35 + rows.filter((r) => !r.correct).length),
   );
   const span = interval * 86400000;

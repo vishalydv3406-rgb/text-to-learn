@@ -33,7 +33,6 @@ export function Practice({ mode, c, flat, index, api, change }) {
           c,
           {
             learning: {
-              ...c.learning,
               [mode + index]: {
                 score: result.score,
                 misconception: result.misconception,

@@ -311,7 +311,7 @@ function Vault({ courses, c, run, note, save }) {
 }
 function Planner({ courses, c, api, lab, run, save }) {
   const [minutes, set] = useState([45, 45, 45, 45, 45, 90, 90]),
-    [deadline, date] = useState(lab.deadline || c.learning?.exam || ""),
+    [deadline, date] = useState(lab.deadline ?? c.learning?.exam ?? ""),
     [loaded, ready] = useState(false),
     [err, warn] = useState("");
   useEffect(() => {
@@ -320,7 +320,12 @@ function Planner({ courses, c, api, lab, run, save }) {
       .then((x) => {
         if (live && x.minutes?.length === 7) set(x.minutes);
       })
-      .catch(() => warn("Could not load saved hours. Showing defaults."))
+      .catch(() => {
+        if (live)
+          warn(
+            "Could not load your saved hours. Reopen the planner to retry before saving.",
+          );
+      })
       .finally(() => {
         if (live) ready(true);
       });
@@ -354,7 +359,7 @@ function Planner({ courses, c, api, lab, run, save }) {
               type="number"
               min="0"
               max="720"
-              disabled={!loaded}
+              disabled={!loaded || !!err}
               value={minutes[i]}
               onChange={(e) =>
                 set(
@@ -373,7 +378,7 @@ function Planner({ courses, c, api, lab, run, save }) {
       </div>
       <button
         className="primary"
-        disabled={!loaded}
+        disabled={!loaded || !!err}
         onClick={() =>
           run(async () => {
             await api("lab/week", "PUT", { minutes });

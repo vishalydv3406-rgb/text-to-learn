@@ -123,7 +123,7 @@ export function installLab(app, Course, User) {
       update = { $set: { ["lab." + body.kind]: body[body.kind] } };
     }
     const doc = await Course.findOneAndUpdate(filter, update, {
-      new: true,
+      returnDocument: "after",
       projection: { lab: 1 },
     }).lean();
     if (!doc)

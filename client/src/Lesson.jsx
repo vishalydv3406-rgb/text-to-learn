@@ -5,8 +5,7 @@ import VisualGuide from "./VisualGuide";
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Download, Check, ArrowRight, Volume2 } from "lucide-react";
-import capture from "html2canvas";
-import { jsPDF } from "jspdf";
+
 // Keep long generated paragraphs readable on screen and across PDF page breaks.
 function paragraphs(text) {
   return text
@@ -29,6 +28,10 @@ function paragraphs(text) {
 }
 
 async function download(node, title) {
+  const [{ default: capture }, { jsPDF }] = await Promise.all([
+    import("html2canvas"),
+    import("jspdf"),
+  ]);
   const doc = new jsPDF();
   let y = 14;
   for (const element of [...node.children].flatMap((e) =>
@@ -39,6 +42,10 @@ async function download(node, title) {
     const canvas = await capture(element, {
       scale: 1.75,
       backgroundColor: "#ffffff",
+      onclone: (doc, element) => {
+        doc.documentElement.dataset.theme = "day";
+        if (element.tagName === "B") element.style.display = "block";
+      },
     });
     const height = (canvas.height * 182) / canvas.width;
     if (y > 14 && y + height > 283) {
@@ -122,7 +129,7 @@ function Quiz({ q, n, c, index, learn, format, flush }) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {pick !== null && (
+      {pick !== null && (choice === null || choice === pick) && (
         <p role="status">
           {learn && <Insight result={result} />}
           <b>{pick === q.answer ? "Correct!" : "Try again."}</b> {q.explanation}

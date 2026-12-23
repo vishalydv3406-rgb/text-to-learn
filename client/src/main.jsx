@@ -1,7 +1,8 @@
-import Lab from "./Lab";
+import { loadLibrary, mergeProgress, lessonQueue } from "./library";
+const Lab = React.lazy(() => import("./Lab"));
 import Twin from "./Twin";
 import { Quality } from "./Quality";
-import Studio from "./Studio";
+const Studio = React.lazy(() => import("./Studio"));
 import Import from "./Import";
 import { roadmap } from "../../shared/adaptive";
 import React, { useState as state, useEffect } from "react";
@@ -41,7 +42,7 @@ import {
 import { createCourse, samples } from "../../shared/course";
 import { Roadmap } from "./Adaptive";
 import Scene from "./Scene";
-import Lesson from "./Lesson";
+const Lesson = React.lazy(() => import("./Lesson"));
 import { Study, Trail } from "./Study";
 import { Moon, Sun } from "lucide-react";
 import "@fontsource-variable/manrope";
@@ -76,6 +77,8 @@ function App() {
   const [courses, set] = state(null),
     [error, fail] = state(""),
     [profile, toggle] = state(false);
+  const [loading, status] = state("Loading courses…");
+  const [queue] = state(lessonQueue);
   async function api(path, method = "GET", data, stream, signal) {
     const headers = { "Content-Type": "application/json" };
     if (stream) headers.Accept = "application/x-ndjson";
@@ -87,8 +90,8 @@ function App() {
       body: JSON.stringify(data),
       signal,
     });
-    if (!res.ok)
-      throw Error(
+    if (!res.ok) {
+      const error = Error(
         (await res.json().catch(() => ({}))).error ||
           {
             401: "Please sign in again.",
@@ -100,6 +103,9 @@ function App() {
           }[res.status] ||
           "Request failed (" + res.status + "). Please try again.",
       );
+      error.status = res.status;
+      throw error;
+    }
     if (stream && res.headers.get("content-type")?.includes("x-ndjson")) {
       let buf = "",
         result;
@@ -127,23 +133,40 @@ function App() {
     set(next);
   }
   useEffect(() => {
-    if (!domain || auth.isAuthenticated)
-      (async () =>
-        store(
-          demo
-            ? JSON.parse(localStorage.getItem(key)) || samples()
-            : await api("courses"),
-        ))().catch((e) => fail(e.message));
-  }, [auth.isAuthenticated]);
+    if (domain && !auth.isAuthenticated) return;
+    const ctrl = new AbortController();
+    async function open() {
+      const data = demo
+        ? JSON.parse(localStorage.getItem(key)) || samples()
+        : await loadLibrary(
+            (signal) => api("courses", "GET", undefined, undefined, signal),
+            ctrl.signal,
+            status,
+          );
+      if (!ctrl.signal.aborted) store(data);
+    }
+    open().catch((e) => {
+      if (!ctrl.signal.aborted) fail(e.message);
+    });
+    return () => ctrl.abort();
+  }, [auth.isAuthenticated, auth.user?.sub]);
   useEffect(() => {
     window.scrollTo(0, 0);
     toggle(false);
   }, [pathname]);
-  async function learn(c, event) {
+  function learn(c, event) {
+    const write = () => saveLearning(c, event);
+    return ["quiz", "submit"].includes(event.type)
+      ? queue(c.id, write)
+      : write();
+  }
+  async function saveLearning(c, event) {
     const patch = await api("courses/" + c.id + "/learning", "POST", event);
     set((old) =>
       old.map((x) =>
-        x.id === c.id ? { ...x, learning: { ...x.learning, ...patch } } : x,
+        x.id === c.id
+          ? { ...x, learning: mergeProgress(x.learning, patch) }
+          : x,
       ),
     );
     return patch;
@@ -158,7 +181,17 @@ function App() {
         );
       const apply = (old) =>
         patch
-          ? old.map((x) => (x.id === c.id ? { ...x, ...patch } : x))
+          ? old.map((x) =>
+              x.id === c.id
+                ? {
+                    ...x,
+                    ...patch,
+                    ...(patch.learning
+                      ? { learning: mergeProgress(x.learning, patch.learning) }
+                      : {}),
+                  }
+                : x,
+            )
           : old.filter((x) => x.id !== c.id);
       if (demo) store(apply(courses));
       else set(apply);
@@ -272,6 +305,7 @@ function App() {
             className="primary"
             onClick={() =>
               auth.loginWithRedirect({
+                appState: { returnTo: pathname === "/signup" ? "/" : pathname },
                 authorizationParams: {
                   screen_hint: pathname === "/signup" ? "signup" : "login",
                 },
@@ -283,51 +317,63 @@ function App() {
           <Link to="/signup">Sign up</Link>
         </main>
       ) : courses ? (
-        <Routes>
-          {!demo && (
-            <Route
-              path="/lab/:id?/:lesson?"
-              element={<Lab {...{ api, courses, change }} />}
-            />
-          )}
-          {!demo && (
-            <Route
-              path="/twin/:id?"
-              element={<Twin courses={courses} learn={learn} />}
-            />
-          )}
+        <React.Suspense
+          fallback={
+            <p className="wrap" role="status">
+              Opening workspace…
+            </p>
+          }
+        >
+          <Routes>
+            {!demo && (
+              <Route
+                path="/lab/:id?/:lesson?"
+                element={<Lab {...{ api, courses, change }} />}
+              />
+            )}
+            {!demo && (
+              <Route
+                path="/twin/:id?"
+                element={<Twin courses={courses} learn={learn} />}
+              />
+            )}
 
-          {!demo && (
+            {!demo && (
+              <Route
+                path="/quality"
+                element={<Quality api={api} courses={courses} />}
+              />
+            )}
+            {["/", "/courses", "/saved"].map((x) => (
+              <Route
+                key={x}
+                path={x}
+                element={<Dashboard key={x} path={x} {...props} />}
+              />
+            ))}
+            {["/course/:id", "/courses/:id/module/:m/lesson/:l"].map((path) => (
+              <Route
+                key={path}
+                path={path}
+                element={<Reader key={pathname} {...props} />}
+              />
+            ))}
             <Route
-              path="/quality"
-              element={<Quality api={api} courses={courses} />}
+              path="*"
+              element={
+                <Link className="wrap" to="/">
+                  Return home
+                </Link>
+              }
             />
-          )}
-          {["/", "/courses", "/saved"].map((x) => (
-            <Route
-              key={x}
-              path={x}
-              element={<Dashboard key={x} path={x} {...props} />}
-            />
-          ))}
-          {["/course/:id", "/courses/:id/module/:m/lesson/:l"].map((path) => (
-            <Route
-              key={path}
-              path={path}
-              element={<Reader key={pathname} {...props} />}
-            />
-          ))}
-          <Route
-            path="*"
-            element={
-              <Link className="wrap" to="/">
-                Return home
-              </Link>
-            }
-          />
-        </Routes>
+          </Routes>
+        </React.Suspense>
       ) : (
-        !error && <p className="wrap">Loading courses…</p>
+        !error && (
+          <p role="status" className="wrap">
+            {loading}
+          </p>
+        )
       )}
     </Theme.Provider>
   );
@@ -668,13 +714,10 @@ function Reader({ courses, change, api, learn }) {
     </main>
   );
 }
-const root = (
-  <Router>
-    <App />
-  </Router>
-);
-createRoot(document.getElementById("root")).render(
-  domain ? (
+function Session() {
+  const navigate = useNavigate();
+  if (!domain) return <App />;
+  return (
     <Auth0Provider
       domain={domain}
       clientId={env.VITE_AUTH0_CLIENT_ID}
@@ -682,10 +725,19 @@ createRoot(document.getElementById("root")).render(
         redirect_uri: location.origin,
         audience: env.VITE_AUTH0_AUDIENCE,
       }}
+      onRedirectCallback={(appState) => {
+        const to = appState?.returnTo;
+        navigate(typeof to === "string" && /^\/(?![\\/])/.test(to) ? to : "/", {
+          replace: true,
+        });
+      }}
     >
-      {root}
+      <App />
     </Auth0Provider>
-  ) : (
-    root
-  ),
+  );
+}
+createRoot(document.getElementById("root")).render(
+  <Router>
+    <Session />
+  </Router>,
 );

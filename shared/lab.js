@@ -217,7 +217,7 @@ export function schedule(courses, minutes, now = new Date()) {
           ...row,
           course: c.title,
           href: lessonUrl(c.id, row.index),
-          deadline: c.lab?.deadline || c.learning?.exam || "9999-12-31",
+          deadline: (c.lab?.deadline ?? c.learning?.exam) || "9999-12-31",
           available: row.state === "Strong" ? due || Infinity : 0,
           position: validOrder(order, rows.length)
             ? order.indexOf(row.index)
@@ -257,7 +257,10 @@ export function schedule(courses, minutes, now = new Date()) {
       left -= time;
     }
   }
-  backlog.push(...work.filter((x) => x.available <= +now));
+  const horizon = new Date(now);
+  horizon.setDate(horizon.getDate() + 13);
+  horizon.setHours(23, 59, 59, 999);
+  backlog.push(...work.filter((x) => x.available <= +horizon));
   return { slots, backlog };
 }
 // Accept a one-based permutation only when it covers every lesson.

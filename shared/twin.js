@@ -1,4 +1,4 @@
-import { retention } from "./adaptive.js";
+import { retention, needsConfirmation } from "./adaptive.js";
 export const formats = {
   text: "Text",
   diagram: "Diagram",
@@ -67,7 +67,7 @@ export function concepts(c, now = Date.now()) {
           0,
         ),
         urgent: evidence.some((x) => x.confidence === "high" && !x.correct),
-        uncertain: evidence.some((x) => x.confidence === "low" && x.correct),
+        uncertain: needsConfirmation(answers, review),
       };
     });
 }
