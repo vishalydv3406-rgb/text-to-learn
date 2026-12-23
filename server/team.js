@@ -132,10 +132,10 @@ export async function teach(
         evidence,
       );
       let feedback =
-        "Use exact quotes from the supplied passages. Do not add unsupported facts.";
+        "Select valid passage IDs that support the explanation. Do not add unsupported facts.";
       if (draft.mode.startsWith("Gemini")) {
         stages.push(
-          (attempt ? "Rewrite" : "Writer") + " · exact quotes matched",
+          (attempt ? "Rewrite" : "Writer") + " · exact passages attached",
         );
         const check = verdict.parse(
           await run(

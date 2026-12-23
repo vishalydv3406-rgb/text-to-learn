@@ -62,3 +62,23 @@ test("release gate rejects bad citations, latency, missing metrics and overspend
   r.results[2].grounded = false;
   assert.equal(score(r, 0, true).pass, false);
 });
+import { attachEvidence } from "../shared/inquiry.js";
+import { respond } from "../shared/tutor.js";
+test("reviewed tutor copies full long passages, deduplicates and rejects foreign references", async () => {
+  const passage = "One long quoted paragraph. ".repeat(28).trim();
+  const docs = [{ index: 0, title: "Example", passage }];
+  const make = (ids) =>
+    respond(
+      fixture,
+      "What is the example?",
+      0,
+      async () => attachEvidence({ answer: "Test answer", ids }, docs),
+      docs,
+    );
+  const valid = await make([0, 0]);
+  assert.equal(valid.sources.length, 1);
+  assert.equal(valid.sources[0].passage, passage);
+  const bad = await make([0, 2]);
+  assert.equal(bad.invalidCitation, true);
+  assert.notEqual(bad.answer, "Test answer");
+});

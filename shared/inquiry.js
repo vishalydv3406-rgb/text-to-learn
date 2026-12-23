@@ -66,3 +66,15 @@ export function gaps(c) {
     })
     .sort((a, b) => b.count - a.count);
 }
+
+// Only the reviewer-gated team can select complete passages by ID.
+// Out-of-range IDs remain invalid so respond rejects the entire citation set.
+export function attachEvidence({ answer, ids }, sources) {
+  return {
+    answer,
+    evidence: [...new Set(ids)].map((id) => ({
+      id,
+      quote: sources[id]?.passage ?? "",
+    })),
+  };
+}

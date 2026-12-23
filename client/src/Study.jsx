@@ -274,7 +274,8 @@ export function Study({ c, current, api, url, flat, learn }) {
                 {row.count >= 2
                   ? "Possible recurring misconception"
                   : "Worth revisiting"}{" "}
-                · {row.mistakes.length} quiz or practice misses · {row.chats}{" "}
+                · {row.mistakes.length} quiz or practice{" "}
+                {row.mistakes.length === 1 ? "miss" : "misses"} · {row.chats}{" "}
                 tutor flags
               </small>
               <h3>{row.title}</h3>
