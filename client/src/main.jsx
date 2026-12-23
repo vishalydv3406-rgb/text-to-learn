@@ -658,7 +658,7 @@ function Reader({ courses, change, api, learn }) {
         </Link>
       )}
       <Study
-        {...{ c, flat, url, api }}
+        {...{ c, flat, url, api, learn }}
         current={m === undefined ? undefined : index}
       />
       {m ? (

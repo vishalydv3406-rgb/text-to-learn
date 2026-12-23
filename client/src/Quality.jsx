@@ -78,6 +78,18 @@ export function Feedback({ trace, api }) {
 const percent = (n) => (n == null ? "—" : Math.round(n * 100) + "%");
 const usd = (n) => (n == null ? "—" : "$" + n.toFixed(5));
 export function Quality({ api, courses }) {
+  const [report, reportSet] = useState(null),
+    [testing, testSet] = useState(false);
+  async function benchmarkLive() {
+    testSet(true);
+    try {
+      reportSet(await api("benchmark", "POST", {}));
+    } catch (e) {
+      reportSet({ error: e.message });
+    } finally {
+      testSet(false);
+    }
+  }
   const [data, show] = useState(),
     [err, error] = useState(""),
     [selected, pick] = useState(""),
@@ -149,6 +161,51 @@ export function Quality({ api, courses }) {
           sampled claims · {s.ratings} ratings
         </p>
       </div>
+      <section className="instrument">
+        <h2>Tutor benchmark</h2>
+        <p>
+          Three fixed programming questions test keyword retrieval and the live
+          tutor team. Uses AI quota. No personal course data is sent.
+        </p>
+        <button disabled={testing} onClick={benchmarkLive}>
+          {testing ? "Testing tutor…" : "Run live benchmark"}
+        </button>
+        {report?.error ? (
+          <p role="alert">{report.error}</p>
+        ) : (
+          report && (
+            <div role="status">
+              <p>
+                <b>{report.pass ? "Passed" : "Needs review"}</b> · Top result{" "}
+                {report.top}/{report.n} · Answer and citation checks{" "}
+                {report.correct}/{report.n} · Slowest {report.maxMs} ms ·
+                Estimated {usd(report.cost)}
+              </p>
+              <p>
+                {report.calls} model calls · {report.input} input /{" "}
+                {report.output} output tokens · Forged citation{" "}
+                {report.rejected ? "blocked" : "missed"}
+              </p>
+              {report.results.map((x) => (
+                <p key={x.title}>
+                  {x.title} · {x.grounded ? "Matched reference" : "Check reply"}{" "}
+                  · {x.ms} ms
+                </p>
+              ))}
+            </div>
+          )
+        )}
+        <details>
+          <summary>Release thresholds</summary>
+          <p>
+            All three top results, at least two reviewed answers matching
+            expected terms with citations, forged quote blocked, up to 30
+            seconds per question and $0.03 estimated total. This small sample
+            checks regressions and cannot establish factual accuracy across
+            subjects.
+          </p>
+        </details>
+      </section>
       <section className="instrument">
         <h2>Tutor traces</h2>
         <p>

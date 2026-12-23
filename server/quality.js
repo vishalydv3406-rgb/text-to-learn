@@ -54,7 +54,17 @@ export function startTrace() {
 export function courseId() {
   return ctx.getStore().course;
 }
+const meter = new AsyncLocalStorage();
+export async function measure(fn) {
+  const events = [];
+  const result = await meter.run(events, fn);
+  return { result, usage: summarize(events) };
+}
 export function record(data) {
+  if (meter.getStore()) {
+    meter.getStore().push(data);
+    return;
+  }
   const context = ctx.getStore();
   if (!context) return;
   return Event.create({ ...context, ...data }).catch(() =>

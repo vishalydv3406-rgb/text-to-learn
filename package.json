@@ -6,6 +6,8 @@
   "scripts": {
     "test": "node --test",
     "start": "node server/server.js",
+    "prebuild": "node server/check-release.js",
+    "evals:live": "node server/check-release.js --live",
     "build": "vite build",
     "dev": "vite",
     "check:env": "node scripts/check-env.js",

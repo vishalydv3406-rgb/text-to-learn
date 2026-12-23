@@ -1,3 +1,4 @@
+import { gaps } from "../../shared/inquiry";
 import { Feedback } from "./Quality";
 import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -145,7 +146,7 @@ function Cards({ flat }) {
     </>
   );
 }
-export function Study({ c, current, api, url, flat }) {
+export function Study({ c, current, api, url, flat, learn }) {
   const dialog = useRef(),
     end = useRef();
   const [tab, choose] = useState("Tutor"),
@@ -162,13 +163,42 @@ export function Study({ c, current, api, url, flat }) {
     choose(t);
     dialog.current.showModal();
   }
-  async function ask(question) {
+  const issues = learn ? gaps(c) : [];
+  const [notice, notify] = useState("");
+  async function mark(event) {
+    try {
+      await learn(c, event);
+      notify(
+        event.type === "resolve"
+          ? "Review dismissed. Quiz history is unchanged."
+          : "Added to your review list.",
+      );
+    } catch {
+      notify("Could not save the review. Try again.");
+    }
+  }
+  function reteach(row) {
+    if (waiting) return;
+    set([]);
+    enginePick("team");
+    open("Tutor");
+    ask(
+      (
+        "Teach me " +
+        row.title +
+        " again with a worked example and a new practice question."
+      ).slice(0, 490),
+      row,
+    );
+  }
+  async function ask(question, remedy) {
     if (!question.trim() || waiting) return;
     wait(true);
     input("");
     set((old) => [...old, { question }]);
     const previous = chat.at(-1)?.sources?.[0];
     const follow =
+      !remedy &&
       previous &&
       /^(why|how so|what about|and |can you|give |show |explain (it|that|this)|tell me more)|\b(it|this|that|those|these|they|them|their|its)\b/i.test(
         question,
@@ -189,8 +219,8 @@ export function Study({ c, current, api, url, flat }) {
             "POST",
             {
               question: query,
-              engine,
-              current,
+              engine: remedy ? "reteach" : engine,
+              current: remedy?.index ?? current,
             },
             (event) => preview(event.draft || ""),
           );
@@ -218,6 +248,57 @@ export function Study({ c, current, api, url, flat }) {
           <Layers /> Flashcards
         </button>
       </div>
+      {learn && (
+        <details
+          className="module"
+          style={{ padding: "12px 18px", margin: "12px 0" }}
+        >
+          <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+            Misconception review · {issues.length}{" "}
+            {issues.length === 1 ? "lesson" : "lessons"}
+          </summary>
+          <p>
+            Two or more quiz mistakes or tutor flags in a lesson suggest a
+            recurring gap. A fresh correct check clears it. Only lesson flags
+            are saved from chat.
+          </p>
+          {!issues.length && (
+            <p>
+              No gaps flagged yet. Choose “Still unclear” on a tutor response to
+              review a concept here.
+            </p>
+          )}
+          {issues.map((row) => (
+            <div className="module" key={row.index}>
+              <small>
+                {row.count >= 2
+                  ? "Possible recurring misconception"
+                  : "Worth revisiting"}{" "}
+                · {row.mistakes.length} quiz or practice misses · {row.chats}{" "}
+                tutor flags
+              </small>
+              <h3>{row.title}</h3>
+              {row.mistakes.slice(0, 2).map((m, i) => (
+                <p key={i}>
+                  {m.question}
+                  {m.wrong ? " — You chose “" + m.wrong + "”" : ""}
+                </p>
+              ))}
+              <div className="toolbox">
+                <button disabled={waiting} onClick={() => reteach(row)}>
+                  Teach me again
+                </button>
+                <button
+                  onClick={() => mark({ type: "resolve", index: row.index })}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ))}
+          <small role="status">{notice}</small>
+        </details>
+      )}
       <dialog ref={dialog} className="study" aria-label="Study companion">
         <div className="row tabs">
           {["Tutor", "Flashcards"].map((t) => (
@@ -250,21 +331,26 @@ export function Study({ c, current, api, url, flat }) {
                   }}
                 >
                   <option value="gemini">Gemini · Hybrid search</option>
+                  <option value="agentic">
+                    Agentic RAG · Multi-step research
+                  </option>
                   <option value="team">Tutor team · GraphRAG + review</option>
                   <option value="graph">GraphRAG · Linked sources</option>
                   <option value="hf">Hugging Face MiniLM + Gemini</option>
                   <option value="local">MiniLM · Excerpts only</option>
                 </select>
                 <small>
-                  {engine === "team"
-                    ? "A coach plans, a writer cites, and a reviewer checks the draft before release. Uses more model calls."
-                    : engine === "graph"
-                      ? "Expand hybrid results with concepts shared by lessons and documents."
-                      : engine === "local"
-                        ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
-                        : engine === "hf"
-                          ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
-                          : "Search by keyword and meaning."}
+                  {engine === "agentic"
+                    ? "Break a question into searches, compare sources and check the synthesis. Uses additional AI calls."
+                    : engine === "team"
+                      ? "A coach plans, a writer cites, and a reviewer checks the draft and can request one rewrite. Uses more model calls."
+                      : engine === "graph"
+                        ? "Expand hybrid results with concepts shared by lessons and documents."
+                        : engine === "local"
+                          ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
+                          : engine === "hf"
+                            ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
+                            : "Search by keyword and meaning."}
                 </small>
               </label>
             )}
@@ -300,12 +386,50 @@ export function Study({ c, current, api, url, flat }) {
                   <small>
                     {[m.mode, m.method].filter(Boolean).join(" · ")}
                   </small>
-                  {m.stages?.map((step) => (
-                    <small key={step} style={{ display: "block" }}>
+                  {m.stages?.map((step, n) => (
+                    <small key={n} style={{ display: "block" }}>
                       {step}
                     </small>
                   ))}
-                  <p>{m.answer}</p>
+                  {m.parts?.length > 0 && (
+                    <details>
+                      <summary>
+                        Research plan · {m.parts.length} searches
+                      </summary>
+                      {m.parts.map((x) => (
+                        <p key={x.query}>
+                          {x.query} · {x.count} passages
+                        </p>
+                      ))}
+                    </details>
+                  )}
+                  <p style={{ whiteSpace: "pre-wrap" }}>{m.answer}</p>
+                  {learn &&
+                    m.trace &&
+                    m.sources?.find((s) => s.index >= 0) &&
+                    (() => {
+                      const { index, title } = m.sources.find(
+                        (s) => s.index >= 0,
+                      );
+                      const flagged = c.learning?.["unclear" + index]?.some(
+                        (x) => x.trace === m.trace,
+                      );
+                      return (
+                        <button
+                          className="hint"
+                          disabled={flagged}
+                          onClick={() =>
+                            mark({ type: "unclear", index, trace: m.trace })
+                          }
+                        >
+                          {flagged ? "Flagged for review" : "Still unclear"} ·{" "}
+                          {title}
+                        </button>
+                      );
+                    })()}
+                  {notice && i === chat.length - 1 && (
+                    <small role="status">{notice}</small>
+                  )}
                   {m.links?.length > 0 && (
                     <details>
                       <summary>Explore retrieval paths</summary>

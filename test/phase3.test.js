@@ -129,3 +129,77 @@ test("traces link model calls without leaking prompts or counting cached reviews
   assert.equal(r.recent[1].steps.length, 0);
   assert.ok(!JSON.stringify(r).includes("private text"));
 });
+
+test("rejected draft gets one feedback-guided rewrite and a second check", async () => {
+  let reviews = 0,
+    writes = 0,
+    searches = 0;
+  const result = await teach(
+    course,
+    question,
+    0,
+    sources,
+    async (task) =>
+      task === "planner"
+        ? run(true)(task)
+        : {
+            supported: ++reviews === 2,
+            answersQuestion: true,
+            feedback: "Use only the supplied ice quote.",
+          },
+    async (q, docs, d, approach, context) => {
+      if (++writes === 2) {
+        assert.match(context.revision.feedback, /ice quote/);
+        assert.equal(docs.length, 2);
+      }
+      return answer();
+    },
+    {
+      lookup: async () => {
+        searches++;
+        return [{ index: 1, title: "Salt", passage: docs[1].text }];
+      },
+    },
+  );
+  assert.equal(result.verified, true);
+  assert.equal(writes, 2);
+  assert.equal(reviews, 2);
+  assert.equal(searches, 1);
+});
+test("agentic plan searches independent parts and verifies the synthesis", async () => {
+  const result = await teach(
+    course,
+    question,
+    0,
+    sources,
+    async (task) =>
+      task === "decompose" ? { questions: ["Ice", "Salt"] } : run(true)(task),
+    answer,
+    {
+      deep: true,
+      lookup: async (q) =>
+        q === "Ice"
+          ? sources
+          : [{ title: "Salt", index: 1, passage: docs[1].text }],
+    },
+  );
+  assert.equal(result.verified, true);
+  assert.equal(result.parts.length, 2);
+  assert.equal(result.parts[1].count, 1);
+});
+test("an unavailable second reviewer never leaks a draft", async () => {
+  let checks = 0;
+  const r = await teach(
+    course,
+    question,
+    0,
+    sources,
+    async (task) => {
+      if (task === "verifier" && ++checks === 2) throw Error("busy");
+      return run(false)(task);
+    },
+    answer,
+  );
+  assert.equal(checks, 2);
+  assert.equal(r.answer, docs[0].text);
+});

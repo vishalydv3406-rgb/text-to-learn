@@ -120,6 +120,18 @@ app.use("/api/transcribe", express.json({ limit: "3mb" }));
 app.use("/api", express.json({ limit: "360kb" }));
 app.use("/api", audit);
 dashboard(app);
+app.post(
+  "/api/benchmark",
+  rateLimit({ windowMs: 60000, limit: 1, keyGenerator: (req) => req.owner }),
+  async (req, res) => {
+    if (!env.GEMINI_API_KEY)
+      return res
+        .status(503)
+        .json({ error: "AI benchmark needs a configured provider." });
+    const { liveEval } = await import("./live-eval.js");
+    res.json(await liveEval());
+  },
+);
 app.get("/api/courses", async (req, res) => {
   const owner = req.owner;
   const user = await User.updateOne(
@@ -225,6 +237,8 @@ app.post("/api/courses/:id/learning", async (req, res) => {
     format = z.enum(Object.keys(formats));
   const input = z
     .discriminatedUnion("type", [
+      z.object({ type: z.literal("unclear"), index, trace: z.string().uuid() }),
+      z.object({ type: z.literal("resolve"), index }),
       z.object({ type: z.literal("exam"), date: z.iso.date().nullable() }),
       z.object({
         type: z.literal("study"),
@@ -256,6 +270,27 @@ app.post("/api/courses/:id/learning", async (req, res) => {
   const key = base ? "placement" : "practice" + i;
   const patch = {},
     filter = { _id: c._id, owner: req.owner };
+  if (input.type === "unclear" || input.type === "resolve") {
+    const mark = input.type === "unclear",
+      key = (mark ? "unclear" : "resolved") + i,
+      path = "learning." + key;
+    if (!item?.text)
+      return res.status(400).json({ error: "Open a lesson first." });
+    const now = Date.now();
+    if (mark) filter[path + ".trace"] = { $ne: input.trace };
+    const updated = await Course.findOneAndUpdate(
+      filter,
+      mark
+        ? {
+            $push: {
+              [path]: { $each: [{ trace: input.trace, at: now }], $slice: -12 },
+            },
+          }
+        : { $set: { [path]: now } },
+      { returnDocument: "after", projection: { [path]: 1 } },
+    ).lean();
+    return res.json({ [key]: updated?.learning?.[key] ?? a[key] ?? [] });
+  }
   if (input.type === "exam") {
     await Course.updateOne(filter, { $set: { "learning.exam": input.date } });
     return res.json({ exam: input.date });
@@ -389,19 +424,31 @@ app.post(
       .object({
         question: z.string().trim().min(1).max(500),
         engine: z
-          .enum(["gemini", "hf", "local", "graph", "team"])
+          .enum([
+            "gemini",
+            "hf",
+            "local",
+            "graph",
+            "team",
+            "agentic",
+            "reteach",
+          ])
           .default("gemini"),
         current: z.number().int().min(0).max(29).optional(),
       })
       .strict()
       .parse(req.body);
     const trace = startTrace();
-    const graph = engine === "graph" || engine === "team";
+    const team = ["team", "agentic", "reteach"].includes(engine);
+    const graph = engine === "graph" || team;
     const start = Date.now(),
       cache = answerCache(req.course, question, [
         current,
         engine,
-        engine === "team" ? req.course.learning?.sequence : null,
+        team ? req.course.learning?.sequence : null,
+        engine === "reteach"
+          ? req.course.learning?.["unclear" + current]?.at(-1)?.trace
+          : null,
       ]);
     const exact = cache.get();
     const streaming = req.headers.accept === "application/x-ndjson";
@@ -439,8 +486,21 @@ app.post(
     const cached = exact || (!graph && cache.get(search?.vector));
     const result = cached
       ? { ...cached, method: "Cached answer" }
-      : engine === "team" && search && env.GEMINI_API_KEY
-        ? await teach(req.course, question, current, search.sources)
+      : team && search && env.GEMINI_API_KEY
+        ? await teach(
+            req.course,
+            question,
+            current,
+            search.sources,
+            undefined,
+            undefined,
+            {
+              deep: engine === "agentic",
+              reteach: engine === "reteach",
+              lookup: async (q) =>
+                (await hybrid(req.course, q, current)).sources,
+            },
+          )
         : await respond(
             req.course,
             question,
