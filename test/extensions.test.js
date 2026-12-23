@@ -2,6 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { eligible, viewGame, play, execute } from "../server/extensions.js";
 import { vectorScope } from "../server/atlas.js";
+import { verificationId } from "../client/src/verification.js";
+
+test("incomplete public verification links never open the issue form", () => {
+  const id = "ab3f280c-32ee-4e5d-b812-bd341abc5e8b";
+  for (const path of ["/verify", "/verify/", "/verify/unknown", "/verify/" + id + "/extra"])
+    assert.equal(verificationId(path), null);
+  assert.equal(verificationId("/verify/" + id), id);
+  assert.equal(verificationId("/verify/" + id + "/"), id);
+  assert.equal(verificationId("/course/sample0"), undefined);
+});
 const q = {
   question: "Capital of France?",
   options: ["Paris", "London"],

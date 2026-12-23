@@ -715,12 +715,22 @@ function Reader({ courses, change, api, learn }) {
     </main>
   );
 }
+import { verificationId } from "./verification";
 const Verify = React.lazy(() => import("./Proof"));
 function Session() {
-  if (location.pathname.startsWith("/verify/"))
+  const id = verificationId(location.pathname);
+  if (id === null)
+    return (
+      <main className="credential">
+        <h2>Invalid certificate link</h2>
+        <p>Open the complete verification link from the certificate.</p>
+        <a href="/">Return to Text to Learn</a>
+      </main>
+    );
+  if (id)
     return (
       <React.Suspense fallback="Checking certificate…">
-        <Verify id={location.pathname.split("/")[2]} />
+        <Verify id={id} />
       </React.Suspense>
     );
   return <Account />;
