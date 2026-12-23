@@ -149,6 +149,47 @@ export function Quality({ api, courses }) {
           sampled claims · {s.ratings} ratings
         </p>
       </div>
+      <section className="instrument">
+        <h2>Tutor traces</h2>
+        <p>
+          95th percentile latency{" "}
+          {s.p95 == null ? "—" : (s.p95 / 1000).toFixed(1) + "s"} · Reviewer
+          acceptance {percent(s.accepted)}
+        </p>
+        {!s.recent?.length && (
+          <p>Ask the tutor a question to see its model calls here.</p>
+        )}
+        {s.recent?.map((t) => (
+          <details
+            key={t.trace}
+            style={{ padding: "10px 0", overflowWrap: "anywhere" }}
+          >
+            <summary>
+              {new Date(t.at).toLocaleString()} · {t.engine} · {t.ms} ms ·{" "}
+              {t.hit ? "Cache hit" : usd(t.cost)}
+            </summary>
+            <p>
+              {t.outcome}{" "}
+              {t.verified === false
+                ? "· Draft rejected"
+                : t.verified
+                  ? "· Reviewed"
+                  : ""}{" "}
+              · {t.trace.slice(0, 8)}
+            </p>
+            {t.steps.map((step, i) => (
+              <p key={i}>
+                {step.task} · {step.model} · {step.ms} ms ·{" "}
+                {step.failed
+                  ? "Failed"
+                  : step.input == null
+                    ? "Unmetered"
+                    : step.input + " in / " + (step.output ?? 0) + " out"}
+              </p>
+            ))}
+          </details>
+        ))}
+      </section>
       {[
         [
           "Inference",

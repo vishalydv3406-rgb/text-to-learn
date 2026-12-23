@@ -1,3 +1,4 @@
+import { traceSkills } from "./tracing.js";
 export function needsConfirmation(answers, review) {
   if (review?.correct && review.confidence === "low") return true;
   return answers.some(
@@ -9,6 +10,7 @@ export function needsConfirmation(answers, review) {
 }
 // Derive the roadmap from per-question evidence, never from completion alone.
 export function roadmap(c, now = Date.now()) {
+  const skills = traceSkills(c.learning);
   const a = c.learning || {};
   const rows = c.modules
     .flatMap((m) => m.lessons)
@@ -95,7 +97,9 @@ export function roadmap(c, now = Date.now()) {
         reason =
           "You answered correctly with low confidence. Check your reasoning with a fresh question.";
       }
+      const forecast = skills.get(index);
       return {
+        forecast,
         index,
         title: lesson.title,
         state,
@@ -107,7 +111,12 @@ export function roadmap(c, now = Date.now()) {
         total: quiz.length,
       };
     });
-  return rows.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  return rows.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      (a.forecast?.predicted ?? 1) - (b.forecast?.predicted ?? 1) ||
+      a.index - b.index,
+  );
 }
 export function grade(question, pick, previous, now = Date.now()) {
   if (!Number.isInteger(pick) || pick < 0 || pick >= question.options.length)

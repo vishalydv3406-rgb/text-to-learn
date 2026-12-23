@@ -21,6 +21,9 @@ const Event = mongoose.model(
     relevant: Boolean,
     helpful: Boolean,
     trace: String,
+    engine: String,
+    verified: Boolean,
+    outcome: String,
     checked: Number,
     supported: Number,
     contradicted: Number,
@@ -42,6 +45,11 @@ export function audit(req, res, next) {
 }
 export function scope(id) {
   ctx.getStore().course = id;
+}
+export function startTrace() {
+  const trace = randomUUID();
+  ctx.getStore().trace = trace;
+  return trace;
 }
 export function courseId() {
   return ctx.getStore().course;
@@ -94,6 +102,46 @@ export function benchmark() {
     precision: hits / (returned || 1),
     recall: hits / labels.length,
     size: labels.length,
+  };
+}
+export function traceReport(events) {
+  const tutors = events.filter((e) => e.kind === "tutor" && e.engine);
+  const times = tutors.map((e) => e.ms).sort((a, b) => a - b);
+  const calls = Map.groupBy(
+    events.filter((e) => e.kind === "model" && e.trace),
+    (e) => e.trace,
+  );
+  return {
+    p95: times[Math.ceil(0.95 * times.length) - 1] ?? null,
+    accepted: ratios(
+      tutors.filter((e) => !e.hit),
+      "verified",
+    ),
+    recent: tutors
+      .slice(0, 8)
+      .map(({ at, trace, engine, verified, ms, hit, outcome }) => {
+        const rows = calls.get(trace) || [];
+        return {
+          at,
+          trace,
+          engine,
+          verified,
+          ms,
+          hit,
+          outcome,
+          cost: summarize(rows).cost,
+          steps: rows
+            .map(({ task, model, ms, failed, input, output }) => ({
+              task,
+              model,
+              ms,
+              failed,
+              input,
+              output,
+            }))
+            .reverse(),
+        };
+      }),
   };
 }
 export function summarize(events) {
@@ -155,9 +203,13 @@ export function dashboard(app) {
     res.json({
       admin,
       global: !filter.owner,
-      summary: summarize(events),
+      summary: { ...summarize(events), ...traceReport(events) },
       benchmark: benchmark(),
-      courses: [...groups].map(([id, rows]) => ({ id, ...summarize(rows) })),
+      courses: [...groups].map(([id, rows]) => ({
+        id,
+        ...summarize(rows),
+        ...traceReport(rows),
+      })),
     });
   });
   app.post("/api/quality/:trace", async (req, res) => {

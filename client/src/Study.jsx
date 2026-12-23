@@ -250,15 +250,21 @@ export function Study({ c, current, api, url, flat }) {
                   }}
                 >
                   <option value="gemini">Gemini · Hybrid search</option>
+                  <option value="team">Tutor team · GraphRAG + review</option>
+                  <option value="graph">GraphRAG · Linked sources</option>
                   <option value="hf">Hugging Face MiniLM + Gemini</option>
                   <option value="local">MiniLM · Excerpts only</option>
                 </select>
                 <small>
-                  {engine === "local"
-                    ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
-                    : engine === "hf"
-                      ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
-                      : "Search by keyword and meaning."}
+                  {engine === "team"
+                    ? "A coach plans, a writer cites, and a reviewer checks the draft before release. Uses more model calls."
+                    : engine === "graph"
+                      ? "Expand hybrid results with concepts shared by lessons and documents."
+                      : engine === "local"
+                        ? "Runs on the app server without sending your question to Gemini. Uses keyword search if MiniLM is unavailable."
+                        : engine === "hf"
+                          ? "MiniLM ranks passages on the server. Gemini writes the answer and provides backup search."
+                          : "Search by keyword and meaning."}
                 </small>
               </label>
             )}
@@ -294,13 +300,33 @@ export function Study({ c, current, api, url, flat }) {
                   <small>
                     {[m.mode, m.method].filter(Boolean).join(" · ")}
                   </small>
+                  {m.stages?.map((step) => (
+                    <small key={step} style={{ display: "block" }}>
+                      {step}
+                    </small>
+                  ))}
                   <p>{m.answer}</p>
+                  {m.links?.length > 0 && (
+                    <details>
+                      <summary>Explore retrieval paths</summary>
+                      {m.links.map((edge, i) => (
+                        <p key={i}>
+                          {edge.title} → {edge.term} → {edge.target}
+                        </p>
+                      ))}
+                    </details>
+                  )}
                   {m.trace && <Feedback trace={m.trace} api={api} />}
                   {m.sources?.map((s, j) => (
                     <details key={j}>
                       <summary>
                         Source {j + 1} · {s.title}
                       </summary>
+                      {s.via && (
+                        <small>
+                          Linked from {s.via.title} through “{s.via.term}”
+                        </small>
+                      )}
                       <blockquote>{s.passage}</blockquote>
                       {s.index < 0 ? (
                         <small>Course library · Source {-s.index}</small>

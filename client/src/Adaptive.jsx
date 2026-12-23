@@ -130,6 +130,13 @@ function Next({ row, url }) {
         </small>
         <strong>{row.title}</strong>
         <span>{row.reason}</span>
+        {row.forecast && (
+          <small>
+            Estimated mastery {Math.round(100 * row.forecast.mastery)}% · Next
+            answer {Math.round(100 * row.forecast.predicted)}% likely correct ·{" "}
+            {row.forecast.attempts} observations
+          </small>
+        )}
       </span>
       <ArrowRight />
     </Link>
@@ -148,7 +155,9 @@ export function Roadmap({ c, url, learn }) {
       </div>
       <p>
         Start with one question per module. Quiz answers refine your path as you
-        learn. You can open any lesson.
+        learn. Within each priority, practice weaker skills first. Bayesian
+        estimates use initial answers and fresh checks from the last 240 events.
+        They are predictions, not grades.
       </p>
       <Check {...{ c, learn }} />
       <h3>

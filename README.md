@@ -2,6 +2,15 @@
 
 [Connect Gemini, Atlas, Auth0, Render and Vercel](SETUP.md) · Run `npm run setup` for local credential entry and `npm run check:env` for a format check.
 
+## Phase 3 learning tools
+
+- Open **Ask tutor** and choose **GraphRAG**. The app uses hybrid retrieval to select up to two starting passages. It follows shared terms to other lessons or documents and ranks links by term rarity and heading matches. **Explore retrieval paths** shows candidate relationships. Source quotes show which passages support the answer.
+- **Tutor team** adds three Gemini roles. A coach picks an approach, a writer supplies verbatim evidence and a reviewer evaluates support and relevance. Drafts stay hidden until checked. Failed checks return a source excerpt or a no-match response. The reviewer can make mistakes. This mode takes more time and model calls than standard tutoring.
+- **Your learning path** estimates each lesson's mastery and the probability of a correct next answer. Bayesian knowledge tracing uses up to 240 recent assessment events, excluding same-item retries. The initial mastery, learning, guess and slip probabilities are 25%, 12%, 25% and 10%. These are fixed assumptions. The estimate breaks ties within existing review priorities.
+- Open **AI evaluation dashboard** from the profile. Tutor traces show the eight latest requests in the selected scope, including cache hits, provider attempts, token counts, estimated cost and reviewer outcomes. The dashboard uses up to 5,000 recent events in 30 days. Reviewer acceptance excludes cached responses. Trace metadata omits prompts and answers.
+
+Graph retrieval runs in the app by default. Optional server variables are `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` and `NEO4J_DATABASE`. The driver traverses a request-scoped subgraph of numeric IDs and weights in a transaction that rolls back. It requires write access. Connection failures fall back to the in-app graph.
+
 ## Interactive tools
 
 Open **Learning studio** inside a course.

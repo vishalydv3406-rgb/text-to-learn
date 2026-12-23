@@ -1,3 +1,6 @@
+import { expandGraph } from "./graph.js";
+import { teach } from "./team.js";
+import { startTrace } from "./quality.js";
 import { atlasStatus, initAtlas, clearVectors } from "./atlas.js";
 import { publicProof, extensions, revokeCourse } from "./extensions.js";
 import { installLab } from "./lab.js";
@@ -35,7 +38,7 @@ import {
   video,
   tutorAnswer,
 } from "./services.js";
-import { respond, restricted } from "../shared/tutor.js";
+import { respond, restricted, retrieve } from "../shared/tutor.js";
 const env = process.env,
   app = express();
 const secured = !!env.AUTH0_ISSUER;
@@ -87,6 +90,7 @@ app.get("/api/health", (_, res) => {
     generation: env.GEMINI_API_KEY ? "gemini" : "template",
     miniLM: hfState,
     atlasSearch: atlasStatus,
+    graph: env.NEO4J_URI && env.NEO4J_PASSWORD ? "neo4j-configured" : "in-app",
     revision: env.RENDER_GIT_COMMIT?.slice(0, 8) || "unknown",
   });
 });
@@ -384,17 +388,25 @@ app.post(
     const { question, current, engine } = z
       .object({
         question: z.string().trim().min(1).max(500),
-        engine: z.enum(["gemini", "hf", "local"]).default("gemini"),
+        engine: z
+          .enum(["gemini", "hf", "local", "graph", "team"])
+          .default("gemini"),
         current: z.number().int().min(0).max(29).optional(),
       })
       .strict()
       .parse(req.body);
+    const trace = startTrace();
+    const graph = engine === "graph" || engine === "team";
     const start = Date.now(),
-      cache = answerCache(req.course, question, [current, engine]);
+      cache = answerCache(req.course, question, [
+        current,
+        engine,
+        engine === "team" ? req.course.learning?.sequence : null,
+      ]);
     const exact = cache.get();
     const streaming = req.headers.accept === "application/x-ndjson";
     let search;
-    if (!exact && engine !== "gemini") {
+    if (!exact && !graph && engine !== "gemini") {
       search = await hybrid(req.course, question, current, miniLM);
       if (search.vector) search.method = "BM25 + Hugging Face MiniLM";
       else if (engine === "hf" && env.GEMINI_API_KEY) search = null;
@@ -409,26 +421,49 @@ app.post(
             res.write(JSON.stringify({ draft: text }) + "\n");
         }
       : undefined;
-    const cached = exact || cache.get(search?.vector);
+    if (graph && !exact && !search)
+      search = {
+        sources: retrieve(req.course, question, current),
+        method: "Keyword",
+      };
+    if (graph && search?.sources.length) {
+      const expanded = await expandGraph(req.course, search.sources);
+      search.sources = expanded.sources;
+      search.method +=
+        " · " +
+        expanded.backend +
+        " · " +
+        expanded.sources.filter((d) => d.via).length +
+        " linked";
+    }
+    const cached = exact || (!graph && cache.get(search?.vector));
     const result = cached
       ? { ...cached, method: "Cached answer" }
-      : await respond(
-          req.course,
-          question,
-          current,
-          engine !== "local" && env.GEMINI_API_KEY
-            ? (q, s) => tutorAnswer(q, s, draft)
-            : null,
-          search?.sources,
-        );
+      : engine === "team" && search && env.GEMINI_API_KEY
+        ? await teach(req.course, question, current, search.sources)
+        : await respond(
+            req.course,
+            question,
+            current,
+            engine !== "local" && env.GEMINI_API_KEY
+              ? (q, s) => tutorAnswer(q, s, graph ? undefined : draft)
+              : null,
+            search?.sources,
+          );
     if (!cached && search) {
       result.method = search.method;
+      if (graph)
+        result.links = search.sources
+          .filter((s) => s.via)
+          .map((s) => ({ ...s.via, target: s.title }));
       cache.put(search.vector, result);
     }
-    const trace = randomUUID();
     const evaluated = result.mode.startsWith("Gemini");
     await record({
       kind: "tutor",
+      engine,
+      verified: result.verified,
+      outcome: result.mode,
       ms: Date.now() - start,
       hit: !!cached,
       trace,
